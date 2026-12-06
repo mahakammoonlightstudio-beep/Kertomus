@@ -1,0 +1,4 @@
+# Keep production builds reproducible across checkout platforms.
+# Windows CRLF checkout adds \r bytes to template literals and pushed the
+# main chunk over the 900 KB budget even though the code was unchanged.
+* text=auto eol=lf
