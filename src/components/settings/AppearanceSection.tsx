@@ -1,6 +1,5 @@
 import { useSettings } from '../../store';
 import { useT } from '../../i18nReact';
-import { LANGS, type Lang } from '../../i18n';
 import { UI_FONTS, sanitizeFontFamily, uiFontStack } from '../../lib/appearance';
 
 // ---------------- Appearance ----------------
@@ -24,9 +23,6 @@ const THEMES = [
 ];
 
 const ACCENTS = ['#e0a62f', '#7c5cff', '#4cc9f0', '#3ddc84', '#ffb703', '#ff6f91', '#e5484d', '#f5a623', '#06b6d4', '#8b5e34', '#e8e8e8'];
-
-/** Locales that intentionally fall back to English on advanced screens. */
-const BETA_LANGS = ['es', 'hi', 'ja', 'pirate', 'en1700'];
 
 export function AppearanceSection() {
   const t = useT();
@@ -96,55 +92,6 @@ export function AppearanceSection() {
         <div className="hint">{t('appearance.uiFontHint')}</div>
       </div>
 
-      <div className="card" id="set-ui-layout">
-        <h3>{t('appearance.uiLayout')}</h3>
-        <div className="field">
-          <label>{t('appearance.uiScale')}: {Math.round(settings.uiScale * 100)}%</label>
-          <input
-            type="range" min={85} max={125} step={5}
-            value={Math.round(settings.uiScale * 100)}
-            onChange={(e) => settings.set('uiScale', Number(e.target.value) / 100)}
-            style={{ width: 260 }}
-          />
-          <div className="hint">{t('appearance.uiScaleHint')}</div>
-        </div>
-        <div className="field">
-          <label>{t('appearance.density')}</label>
-          <select
-            value={settings.uiDensity}
-            onChange={(e) => settings.set('uiDensity', e.target.value as 'comfortable' | 'compact')}
-            style={{ maxWidth: 280 }}
-          >
-            <option value="comfortable">{t('appearance.density.comfortable')}</option>
-            <option value="compact">{t('appearance.density.compact')}</option>
-          </select>
-        </div>
-        <div className="field" style={{ marginBottom: 0 }}>
-          <label>{t('appearance.radius')}: {settings.uiRadius}px</label>
-          <input
-            type="range" min={4} max={18}
-            value={settings.uiRadius}
-            onChange={(e) => settings.set('uiRadius', Number(e.target.value))}
-            style={{ width: 260 }}
-          />
-        </div>
-      </div>
-
-      <div className="card" id="set-language">
-        <h3>{t('appearance.language')}</h3>
-        <select
-          value={settings.lang}
-          onChange={(e) => settings.set('lang', e.target.value as Lang)}
-          style={{ maxWidth: 280 }}
-          aria-label={t('appearance.language')}
-        >
-          {LANGS.map((l) => <option key={l.id} value={l.id}>{l.label}</option>)}
-        </select>
-        <div className="hint" style={{ marginTop: 8 }}>{t('appearance.languageHint')}</div>
-        {BETA_LANGS.includes(settings.lang) && (
-          <div className="hint" style={{ marginTop: 4 }}>{t('appearance.languageBeta')}</div>
-        )}
-      </div>
       <div className="card" id="set-accent">
         <h3>{t('appearance.accent')}</h3>
         <div className="accent-row">

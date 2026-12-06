@@ -23,5 +23,10 @@ Agen menulis ke bab, bukan ke chat, saat keluarannya panjang. Prosa tetap di lua
 ## Sprint menulis
 Di papan Tulis, **Sprint** memulai dorongan berwaktu: pilih 10, 15, 25, atau 50 menit dan papan menampilkan hitungan mundur serta jumlah kata yang bertambah sejak mulai. Timer tidak mengunci editor dan tidak mengubah bab; berhenti lebih awal cukup satu klik. Babmu tersimpan persis seperti sebelumnya.
 
+## Kitab di samping halaman
+Rel kiri papan Tulis punya tab **Bab** dan **Kitab**. Tab Kitab mencari dan menyaring entri kanon, merender entri sebagai Markdown, mengeditnya di tempat, menyisipkan tautan ke entri di kursor, dan mengirim entri yang terbuka ke editor AI sebagai konteks.
+
+**Impor** mengubah file Markdown, TXT, JSON, dan CSV menjadi entri di buku yang sedang terbuka. Pratinjaunya menyebut file sumber, membiarkanmu memilih jenis cadangan, dan melewati judul yang sudah ada sebelum ada yang ditulis. **Fokus** menyembunyikan kedua panel samping dan rel aplikasi; Esc mengembalikannya.
+
 ## Status dan alur
 Status bab mengisi [[route:flow]], yang mengubah beat jadi bab. Jumlah kata mengisi [[route:stats]].

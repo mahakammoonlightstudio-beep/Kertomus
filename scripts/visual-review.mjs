@@ -376,12 +376,12 @@ const PROBE = `(() => {
   await run('settings sections', async () => {
     await nav('settings');
     await sleep(400);
-    for (const s of ['providers', 'appearance', 'styles', 'usage', 'memory', 'behavior', 'agentmd', 'skills', 'plugins', 'automations', 'mcp', 'data']) {
+    for (const s of ['general', 'providers', 'appearance', 'styles', 'usage', 'memory', 'behavior', 'agentmd', 'skills', 'plugins', 'automations', 'mcp', 'data', 'support', 'about']) {
       await cdp.evalJS(`(function(){var btn=[...document.querySelectorAll('.settings-nav button')].find(b=>b.textContent.toLowerCase().includes('${s.slice(0, 5)}'));if(btn)btn.click();return !!btn;})()`);
       await sleep(350);
       const issues = await cdp.evalJS(PROBE);
       check('settings/' + s + ': clean', issues.length === 0, issues.slice(0, 3).join(' | '));
-      if (s === 'providers' || s === 'appearance' || s === 'styles' || s === 'usage' || s === 'data') await cdp.shot('08-settings-' + s + '.png');
+      if (['general', 'providers', 'appearance', 'styles', 'usage', 'behavior', 'data', 'support'].includes(s)) await cdp.shot('08-settings-' + s + '.png');
     }
   });
 

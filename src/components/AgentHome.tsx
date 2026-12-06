@@ -22,7 +22,7 @@ export function AgentHome() {
     () => chats.filter((c) => c.workspace === 'agent').slice(0, 5),
     [chats]
   );
-  const toolsOn = settings.toolsEnabled;
+  const toolsOn = settings.agentToolsEnabled;
   const mcpOn = mcpServers.filter((m) => Number(m.enabled) === 1).length;
   const skillCount = skills.filter((s) => Number(s.enabled) === 1).length;
 

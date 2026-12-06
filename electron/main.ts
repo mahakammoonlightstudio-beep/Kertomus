@@ -12,7 +12,8 @@ import { PROVIDER_PRESETS, refreshPresets } from './presets';
 import { markThinkingRejected, recordCacheObservation, recordModelCaps } from './caps';
 import { loadPlugins, runPluginCommand, setNotify, listLoadedPlugins, runHook, wireDbHooks, log, getLogs } from './plugins';
 import { startMcpServers, stopAllMcp, restartMcpServer, stopMcpServer, mcpStatuses, mcpLogs } from './mcp';
-import { grantPaths, readTextFiles, setPrivateRoot } from './fileaccess';
+import { grantPaths, readImageDataUrl, readTextFiles, setPrivateRoot } from './fileaccess';
+import { saveTextWithDialog, pickFilesWithDialog } from './fileDialogs';
 import { fetchRemoteImage } from './images';
 import { isTrusted, listTrust, parseTrust, remember, revoke, trustHash, type ExecKind, type TrustedMap } from './trust';
 
@@ -546,6 +547,10 @@ secureHandle('ai:generate', async (_e, req: any) => {
         thinkingEnabled: req.thinkingEnabled,
         thinkingBudget: req.thinkingBudget,
         toolsEnabled: req.toolsEnabled,
+        toolScope: req.toolScope,
+        allowedTools: req.allowedTools,
+        allowMcp: req.allowMcp,
+        webSearch: req.webSearch,
         projectId: req.projectId,
         chatId: req.chatId
       },
@@ -1253,46 +1258,33 @@ secureHandle('export:epub', async (_e, defaultName: string, author: string, chap
   }
 });
 
-// Generic save dialog for plain-text formats (TXT/MD) — one handler, many formats.
-secureHandle('export:file', async (_e, defaultName: string, content: string, kind: 'txt' | 'md' | 'json') => {
-  if (!win) return { ok: false, error: 'no window' };
-  const ext = kind === 'txt' ? 'txt' : kind === 'json' ? 'json' : 'md';
-  const safeName = String(defaultName || `kertomus-export.${ext}`)
-    .replace(/[\\/:*?"<>|\x00-\x1f]/g, '_')
-    .replace(/\s+/g, ' ')
-    .trim() || `kertomus-export.${ext}`;
-  try {
-    const res = await dialog.showSaveDialog(win, {
-      title: `Export as ${ext.toUpperCase()}`,
-      defaultPath: safeName,
-      filters: [{ name: ext.toUpperCase(), extensions: [ext] }]
-    });
-    if (res.canceled || !res.filePath) return { ok: false, error: 'cancelled' };
-    fs.writeFileSync(res.filePath, content, 'utf8');
-    return { ok: true, data: res.filePath };
-  } catch (err: any) {
-    return { ok: false, error: err?.message || String(err) };
-  }
-});
+// Generic save dialog for plain-text formats (TXT/MD/JSON) — one handler,
+// many formats. The dialog mechanics live in fileDialogs.ts so tests can stub
+// the OS dialog (and the dev-only E2E seam) without importing main.ts.
+secureHandle('export:file', (_e, defaultName: string, content: string, kind: 'txt' | 'md' | 'json') =>
+  saveTextWithDialog(dialog, win, defaultName, content, kind)
+);
 
 secureHandle('dialog:pickFiles', async () => {
-  if (!win) return [];
-  try {
-    const res = await dialog.showOpenDialog(win, {
-      title: 'Attach files',
-      properties: ['openFile', 'multiSelections'],
-      filters: [
-        { name: 'Documents', extensions: ['txt', 'md', 'markdown', 'json', 'csv', 'log', 'fountain'] },
-        { name: 'All files', extensions: ['*'] }
-      ]
-    });
-    // The picker is the trusted grant: the main process itself produced these
-    // paths, so they become readable for this session.
-    if (!res.canceled) grantPaths(res.filePaths);
-    return res.canceled ? [] : res.filePaths;
-  } catch {
-    return [];
-  }
+  const paths = await pickFilesWithDialog(dialog, win);
+  // The picker is the trusted grant: the main process itself produced these
+  // paths, so they become readable for this session.
+  if (paths.length) grantPaths(paths);
+  return paths;
+});
+
+// Cover art for a project. The dialog itself is the grant; the image is
+// validated by magic bytes, capped at 5 MB and returned inline as a data URL.
+secureHandle('dialog:pickImage', async () => {
+  if (!win) return null;
+  const picked = await dialog.showOpenDialog(win, {
+    title: 'Choose a cover image',
+    properties: ['openFile'],
+    filters: [{ name: 'Images', extensions: ['png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp'] }]
+  });
+  if (picked.canceled || !picked.filePaths.length) return null;
+  grantPaths(picked.filePaths);
+  return readImageDataUrl(picked.filePaths);
 });
 
 // Read text files for attachments / Story Bible import. `maxBytes` is capped

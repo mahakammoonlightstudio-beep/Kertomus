@@ -11,7 +11,8 @@ import { loadTs } from './lib/load-ts.mjs';
 
 const {
   buildSystemPrompt, buildSkillsBlock, activeSkills, parseSkillsOff, parseSkillsOn, SKILLS_BLOCK_CHARS,
-  parseSkillCommand, matchSkills, buildModeBlock, buildAgentBlock, CHAT_MODES
+  parseSkillCommand, matchSkills, buildModeBlock, buildAgentBlock, CHAT_MODES,
+  buildNotesBlock, NOTES_BLOCK_CHARS
 } = await loadTs('src/lib/prompt.ts');
 
 const results = [];
@@ -86,6 +87,50 @@ check('agent: web research rules tell the model to cite the page',
   /web_search/.test(buildAgentBlock()) && /URL/.test(buildAgentBlock()));
 check('agent: no web tools are advertised when tools are off',
   !/web_search/.test(buildSystemPrompt({ toolsEnabled: false })));
+check('agent workspace: no tool protocol is injected when tools are off',
+  !/Tools are available here/.test(buildSystemPrompt({ workspace: 'agent', toolsEnabled: false })));
+
+// ------------------------------------------------ planning notes (v1.3.5) ---
+const planNote = { kind: 'plan', title: 'Harbor Lights', content: 'Reveal the ledger in chapter three.' };
+const notesPrompt = buildSystemPrompt({ notes: [planNote], agentMode: true, workspace: 'agent' });
+check('notes: included notes reach the Agent prompt',
+  /# Planning notes/.test(notesPrompt) && /Harbor Lights/.test(notesPrompt) && /Reveal the ledger/.test(notesPrompt));
+check('notes: the block calls notes guidance, not canon',
+  /guidance, not story canon/.test(notesPrompt));
+const hugeNotes = buildNotesBlock([{ kind: 'brainstorm', title: 'Huge', content: 'x'.repeat(NOTES_BLOCK_CHARS + 500) }]);
+check('notes: the block is bounded and marks truncation',
+  hugeNotes.length <= NOTES_BLOCK_CHARS + 160 && /\[truncated\]/.test(hugeNotes), String(hugeNotes.length));
+check('notes: no notes means no block', buildNotesBlock([]) === null);
+
+// Chat is isolated from the Agent tool registry: it advertises only the two
+// note tools (plus web only when the Web switch is on).
+const chatTools = buildSystemPrompt({ toolScope: 'chat', toolsEnabled: true });
+check('chat tools: only note tools are advertised',
+  /save_note/.test(chatTools) && /read_notes/.test(chatTools)
+  && !/create_story_entry/.test(chatTools) && !/# Story tools/.test(chatTools));
+check('chat tools: the prompt states the isolation explicitly',
+  /isolated from the Agent tool loop/.test(chatTools));
+check('agent tools: the full registry stays available',
+  /# Story tools/.test(buildSystemPrompt({ toolScope: 'agent', toolsEnabled: true })));
+const filteredAgent = buildSystemPrompt({
+  toolScope: 'agent', toolsEnabled: true, workspace: 'agent',
+  allowedTools: ['create_story_entry', 'read_notes'], allowMcp: false
+});
+check('agent categories: only the granted tools are advertised',
+  /create_story_entry/.test(filteredAgent) && /read_notes/.test(filteredAgent)
+  && !/create_chapter/.test(filteredAgent) && !/web_search/.test(filteredAgent)
+  && /# Available tools/.test(filteredAgent));
+check('agent categories: workflow instructions disappear with their tools',
+  !/call set_mode/.test(filteredAgent) && !/call list_skills/.test(filteredAgent));
+const filteredChat = buildSystemPrompt({
+  toolScope: 'chat', toolsEnabled: true, allowedTools: ['read_notes']
+});
+check('chat categories: disabling save_note removes it from the prompt',
+  /read_notes/.test(filteredChat) && !/save_note/.test(filteredChat) && /# Note tools/.test(filteredChat));
+const emptyChat = buildSystemPrompt({ toolScope: 'chat', toolsEnabled: true, allowedTools: [] });
+check('empty categories: no tool contract is injected',
+  !/# Note tools/.test(emptyChat) && !/# Web tools/.test(emptyChat)
+  && !/save_note/.test(emptyChat) && !/web_search/.test(emptyChat));
 
 // ------------------------------------------------------- /skill commands ---
 check('skill cmd: /skill/Name parses', JSON.stringify(parseSkillCommand('/skill/dialogue')) === '{"name":"dialogue"}');

@@ -23,6 +23,8 @@ const SCHEMA = `
 CREATE TABLE IF NOT EXISTS projects (
   id TEXT PRIMARY KEY, name TEXT NOT NULL, description TEXT DEFAULT '',
   context TEXT DEFAULT '', format TEXT DEFAULT 'novel', rating TEXT DEFAULT 'teen',
+  genre TEXT DEFAULT '', target_chapters INTEGER DEFAULT 0,
+  target_words INTEGER DEFAULT 0, cover TEXT DEFAULT '',
   created_at INTEGER, updated_at INTEGER
 );
 CREATE TABLE IF NOT EXISTS chapters (
@@ -49,6 +51,10 @@ db.exec(`INSERT INTO projects SELECT * FROM projects_old`);
 db.exec(`DROP TABLE projects_old`);
 try { db.exec("ALTER TABLE projects ADD COLUMN format TEXT DEFAULT 'novel'"); } catch { /* exists */ }
 try { db.exec("ALTER TABLE projects ADD COLUMN rating TEXT DEFAULT 'teen'"); } catch { /* exists */ }
+try { db.exec("ALTER TABLE projects ADD COLUMN genre TEXT DEFAULT ''"); } catch { /* exists */ }
+try { db.exec('ALTER TABLE projects ADD COLUMN target_chapters INTEGER DEFAULT 0'); } catch { /* exists */ }
+try { db.exec('ALTER TABLE projects ADD COLUMN target_words INTEGER DEFAULT 0'); } catch { /* exists */ }
+try { db.exec("ALTER TABLE projects ADD COLUMN cover TEXT DEFAULT ''"); } catch { /* exists */ }
 
 const now = Date.now();
 const uid = () => 'id-' + Math.random().toString(36).slice(2, 10);
@@ -73,12 +79,14 @@ const get = (sql, params = []) => all(sql, params)[0];
 // ---- op implementations copied 1:1 from electron/db.ts (keep in sync) ----
 function createProject(payload) {
   const id = uid();
-  run('INSERT INTO projects (id, name, description, context, format, rating, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?)',
-    [id, payload.name, payload.description || '', payload.context || '', payload.format || 'novel', payload.rating || 'teen', now, now]);
+  const targetChapters = payload.targetChapters ?? payload.target_chapters;
+  const targetWords = payload.targetWords ?? payload.target_words;
+  run('INSERT INTO projects (id, name, description, context, format, rating, genre, target_chapters, target_words, cover, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)',
+    [id, payload.name, payload.description || '', payload.context || '', payload.format || 'novel', payload.rating || 'teen', payload.genre || '', Math.max(0, Math.round(Number(targetChapters) || 0)), Math.max(0, Math.round(Number(targetWords) || 0)), String(payload.cover || ''), now, now]);
   return get('SELECT * FROM projects WHERE id = ?', [id]);
 }
 function updateProject(payload) {
-  const colMap = { name: 'name', description: 'description', context: 'context', format: 'format', rating: 'rating' };
+  const colMap = { name: 'name', description: 'description', context: 'context', format: 'format', rating: 'rating', genre: 'genre', target_chapters: 'target_chapters', target_words: 'target_words', cover: 'cover' };
   const sets = []; const vals = [];
   for (const [k, col] of Object.entries(colMap)) {
     if (payload[k] !== undefined) { sets.push(`${col}=?`); vals.push(payload[k]); }
@@ -142,6 +150,30 @@ for (const r of ['family', 'teen', 'mature']) {
   if (get('SELECT rating FROM projects WHERE id=?', [p1.id]).rating !== r) { roundtripOk = false; break; }
 }
 check('updateProject: format/rating roundtrip', roundtripOk);
+
+// 4b. Project studio fields: defaults, full payload, numeric safety
+const studio = createProject({
+  name: 'Covered', genre: 'Fantasy', targetChapters: 24.4, targetWords: 60000,
+  cover: 'data:image/png;base64,AAAA'
+});
+check('project studio: genre/targets/cover persist on create',
+  studio.genre === 'Fantasy' && studio.target_chapters === 24
+  && studio.target_words === 60000 && studio.cover === 'data:image/png;base64,AAAA',
+  JSON.stringify({ g: studio.genre, c: studio.target_chapters, w: studio.target_words }));
+const studioSnake = createProject({ name: 'Snake targets', genre: 'Mystery', target_chapters: 7, target_words: 1200 });
+check('project studio: create accepts row-shaped target names',
+  studioSnake.target_chapters === 7 && studioSnake.target_words === 1200,
+  JSON.stringify({ c: studioSnake.target_chapters, w: studioSnake.target_words }));
+const studioFresh = createProject({ name: 'Plain' });
+check('project studio: old rows/defaults are zero, not null',
+  studioFresh.genre === '' && studioFresh.target_chapters === 0
+  && studioFresh.target_words === 0 && studioFresh.cover === '',
+  JSON.stringify(studioFresh));
+updateProject({ id: studio.id, genre: 'Mystery', target_chapters: 0, target_words: 0, cover: '' });
+const studioCleared = get('SELECT * FROM projects WHERE id=?', [studio.id]);
+check('project studio: empty values clear the fields',
+  studioCleared.genre === 'Mystery' && studioCleared.target_chapters === 0
+  && studioCleared.target_words === 0 && studioCleared.cover === '');
 
 // 5. Flow beats: create + auto position per act
 const beatIds = [];

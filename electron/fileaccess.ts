@@ -129,6 +129,70 @@ export function checkReadable(input: string, opts: { granted?: boolean } = {}): 
 
 export interface ReadRow { name: string; content: string; size: number }
 
+export interface ImageRow { name: string; dataUrl: string; bytes: number }
+
+const IMAGE_MIMES: Record<string, string> = {
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp',
+  '.gif': 'image/gif',
+  '.bmp': 'image/bmp'
+};
+
+/** Content sniffing: the extension alone must not decide what gets embedded. */
+function sniffImageMime(body: Buffer): string | null {
+  if (body.length >= 8 && body[0] === 0x89 && body[1] === 0x50 && body[2] === 0x4e && body[3] === 0x47) return 'image/png';
+  if (body.length >= 3 && body[0] === 0xff && body[1] === 0xd8 && body[2] === 0xff) return 'image/jpeg';
+  if (body.length >= 6 && body.subarray(0, 4).toString('ascii') === 'GIF8') return 'image/gif';
+  if (body.length >= 12 && body.subarray(0, 4).toString('ascii') === 'RIFF' && body.subarray(8, 12).toString('ascii') === 'WEBP') return 'image/webp';
+  if (body.length >= 2 && body[0] === 0x42 && body[1] === 0x4d) return 'image/bmp';
+  return null;
+}
+
+/**
+ * Read one image chosen through the native dialog as a data URL.
+ *
+ * Only granted, non-sensitive paths are readable; the file must be a real
+ * raster image (checked by its magic bytes, not just its name) and stay under
+ * the cap. Used for project covers, which the renderer then downscales.
+ */
+export function readImageDataUrl(paths: unknown, maxBytes = 5_000_000): ImageRow | null {
+  const list = Array.isArray(paths) ? paths.slice(0, MAX_FILES) : [];
+  for (const raw of list) {
+    const verdict = checkReadable(String(raw ?? ''));
+    if (!verdict.ok) continue;
+    const ext = path.extname(verdict.path).toLowerCase();
+    if (!IMAGE_MIMES[ext]) continue;
+    let fd: number | null = null;
+    try {
+      const noFollow = (fs.constants as any).O_NOFOLLOW || 0;
+      fd = fs.openSync(verdict.path, fs.constants.O_RDONLY | noFollow);
+      const st = fs.fstatSync(fd);
+      if (!st.isFile() || st.size > maxBytes || st.size < 16) continue;
+      const buf = Buffer.alloc(st.size);
+      let offset = 0;
+      while (offset < st.size) {
+        const n = fs.readSync(fd, buf, offset, st.size - offset, offset);
+        if (!n) break;
+        offset += n;
+      }
+      const body = buf.subarray(0, offset);
+      const mime = sniffImageMime(body);
+      // A .png that is really a zip/executable must never be embedded.
+      if (!mime || mime !== IMAGE_MIMES[ext]) continue;
+      return {
+        name: path.basename(verdict.path),
+        dataUrl: `data:${mime};base64,${body.toString('base64')}`,
+        bytes: offset
+      };
+    } catch { /* unreadable image — skip */ } finally {
+      if (fd !== null) { try { fs.closeSync(fd); } catch { /* ignore */ } }
+    }
+  }
+  return null;
+}
+
 /** The only way the renderer gets file text. Never throws; skips counters. */
 export function readTextFiles(paths: unknown, maxBytes?: number): ReadRow[] {
   const cap = Math.min(MAX_BYTES, Math.max(1_000, Number(maxBytes) || DEFAULT_BYTES));

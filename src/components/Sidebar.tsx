@@ -1,10 +1,64 @@
 import { useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
-import { useData, useSettings, dbCall, createChatUi, createProjectUi } from '../store';
+import { useData, useSettings, dbCall, createChatUi, useUi } from '../store';
 import { Chat, Chapter, Folder, Project } from '../types';
 import { useT } from '../i18nReact';
+import { railDesk } from '../lib/desk';
 import { textPrompt, confirmDialog } from './TextPrompt';
 import { Icon, LogoMark } from './Icons';
 import { useUnreadStore } from '../unreadStore';
+
+/**
+ * The focus bar replaces the full rail while it is closed. It carries only
+ * the actions needed to keep working — reveal the rail, start the right kind
+ * of chat, or make a project/book — so Writing can be the whole window.
+ */
+export function SidebarFocusBar() {
+  const t = useT();
+  const hidden = useUi((s) => s.sidebarHidden);
+  const route = useData((s) => s.route);
+  const deskRoute = useData((s) => s.deskRoute);
+  const settingsReturnRoute = useData((s) => s.settingsReturnRoute);
+  const activeProjectId = useData((s) => s.activeProjectId);
+  const rail = railDesk(route, deskRoute, settingsReturnRoute);
+  const writing = rail === 'write';
+  const workspace: 'chat' | 'agent' = rail === 'agent' ? 'agent' : 'chat';
+  if (!hidden) return null;
+
+  function newChat() {
+    void createChatUi(t('app.newChat'), activeProjectId, workspace);
+  }
+
+  function newProject() {
+    useUi.getState().openNewProject(writing ? 'write' : 'projects');
+  }
+
+  return (
+    <div className="focus-bar" role="toolbar" aria-label={t('sidebar.focusBar')}>
+      <button
+        className="focus-reveal"
+        onClick={() => useUi.getState().setSidebarHidden(false)}
+        title={t('chat.showSidebar')}
+        aria-label={t('chat.showSidebar')}
+      >
+        <Icon name="panelLeft" size={14} />
+        <span>{t('sidebar.reveal')}</span>
+      </button>
+      <span className="focus-sep" aria-hidden="true" />
+      {!writing && (
+        <button onClick={newChat} title={t('app.newChat')}>
+          <Icon name="plus" size={14} /> <span>{t('app.newChat')}</span>
+        </button>
+      )}
+      <button onClick={newProject} title={t('app.newProject')}>
+        <Icon name={writing ? 'book' : 'project'} size={14} />
+        <span>{writing ? t('writing.newNovel') : t('app.newProject')}</span>
+      </button>
+      <span className="focus-where">
+        {writing ? t('advance.write') : workspace === 'agent' ? t('advance.agent') : t('advance.chat')}
+      </span>
+    </div>
+  );
+}
 
 export function Sidebar() {
   const t = useT();
@@ -18,7 +72,9 @@ export function Sidebar() {
   const activeProjectId = useData((s) => s.activeProjectId);
   const route = useData((s) => s.route);
   const settingsReturnRoute = useData((s) => s.settingsReturnRoute);
+  const deskRoute = useData((s) => s.deskRoute);
   const chapters = useData((s) => s.chapters);
+  const notes = useData((s) => s.notes);
   const setActiveChat = useData((s) => s.setActiveChat);
   const setActiveProject = useData((s) => s.setActiveProject);
   const navigate = useData((s) => s.navigate);
@@ -34,17 +90,17 @@ export function Sidebar() {
   // next visit keep their ids, but they must not compete with Home for the
   // one accent highlight. Only the row of the screen you are on lights up.
   const atHome = route === 'home';
-  // Settings is a detour: while it is open, keep the sidebar of the desk you
-  // came from so the way back is visible instead of the rail resetting to Chat.
-  const deskRoute = route.startsWith('settings') ? (settingsReturnRoute || route) : route;
+  // The rail follows the desk that owns the current screen. Shared pages
+  // (Notes, Stats, Guide, a project) keep the desk they were opened from, and
+  // Flow belongs to Agent — neither may swap the rail to Chat. Settings keeps
+  // the desk it was opened from so the way back stays visible.
+  const rail = railDesk(route, deskRoute, settingsReturnRoute);
   // Chats belong to a workspace (v1.3.0): Chat sessions stay in Chat, Agent
   // sessions stay in Agent. Writing has no general chat list, but each novel
   // keeps its own conversations and chapters in one tree.
-  // Story Agent belongs to the Agent desk too, so it keeps listing Agent
-  // sessions instead of pretending to be another Chat screen.
-  const workspace: 'chat' | 'agent' = deskRoute === 'agent' || deskRoute === 'story-agent' ? 'agent' : 'chat';
+  const workspace: 'chat' | 'agent' = rail === 'agent' ? 'agent' : 'chat';
   // Writing is a manuscript desk: no generic chat list, no story-agent tools.
-  const writingDesk = deskRoute === 'write';
+  const writingDesk = rail === 'write';
   // Story Agent and Flow are agent-only places (v1.3.0).
   const agentDesk = workspace === 'agent';
 
@@ -62,12 +118,10 @@ export function Sidebar() {
     await createChatUi(t('app.newChat'), activeProjectId, workspace);
   }
 
-  async function newNovel() {
-    const name = await textPrompt({ title: t('writing.newNovel'), confirmLabel: t('projects.create') });
-    if (!name) return;
-    const p = await createProjectUi(name);
-    setActiveProject(p.id);
-    navigate('write');
+  function newNovel() {
+    // One project studio for every entry point; it lands on Writing after the
+    // book is created, with the new novel already active.
+    useUi.getState().openNewProject('write');
   }
 
   function toggleNovel(id: string) {
@@ -113,10 +167,8 @@ export function Sidebar() {
     navigate('write');
   }
 
-  async function newProject() {
-    const name = await textPrompt({ title: t('projects.name'), confirmLabel: t('projects.create') });
-    if (!name) return;
-    await createProjectUi(name);
+  function newProject() {
+    useUi.getState().openNewProject('projects');
   }
 
   async function newFolder() {
@@ -261,9 +313,20 @@ export function Sidebar() {
     <div className="sidebar">
       <div className="sidebar-header">
         <div className="logo brand-lockup">
-          <LogoMark size={28} />
-          <span className="brand-name">Kertomus</span>
+          <LogoMark size={30} />
+          <span className="brand-copy">
+            <span className="brand-name">Kertomus</span>
+            <span className="brand-tag">{t('app.tagline')}</span>
+          </span>
           <span className="version">{settings.version ? `v${settings.version}` : ''}</span>
+          <button
+            className="sidebar-collapse"
+            onClick={() => useUi.getState().setSidebarHidden(true)}
+            title={t('chat.hideSidebar')}
+            aria-label={t('chat.hideSidebar')}
+          >
+            <Icon name="panelLeft" size={13} />
+          </button>
         </div>
         {!writingDesk && (<div className="new-buttons">
           <button className="primary" onClick={newChat}><Icon name="plus" size={14} /> {t('app.newChat')}</button>
@@ -573,6 +636,14 @@ export function Sidebar() {
           </div>
         </div>
         )}
+
+        <div className="nav-section">
+          <div className="nav-section-title">{t('notes.navSection')}</div>
+          <div className={`nav-item ${route === 'notes' ? 'active' : ''}`} onClick={() => navigate('notes')} title={t('notes.sub')}>
+            <span className="icon"><Icon name="file" size={14} /></span><span className="title">{t('notes.nav')}</span>
+            <span className="folder-count">{notes.length}</span>
+          </div>
+        </div>
 
         <div className="nav-section">
           <div className="nav-section-title">{t('app.progress')}</div>

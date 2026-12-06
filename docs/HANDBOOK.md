@@ -271,6 +271,11 @@ Agents write to chapters, not to the chat, when the output is long-form. That ke
 ## Writing sprints
 On the Writing board, **Sprint** starts a timed push: choose 10, 15, 25 or 50 minutes and the board shows a countdown plus the words you have added since the start. The timer never locks the editor and never edits a chapter; ending it early is one click. Your chapter is saved exactly as before.
 
+## The bible beside the page
+The Writing board's left rail has **Chapters** and **Bible** tabs. The Bible tab searches and filters canon entries, renders an entry as Markdown, edits it in place, inserts a `[[Entry]]` reference at the caret, and sends the open entry to the AI editor as context.
+
+**Import** turns Markdown, TXT, JSON and CSV files into entries in the open book. The preview names the source files, lets you choose a fallback kind and skips titles the book already has before anything is written. **Focus** hides both side panels and the app rail; Esc returns.
+
 ## Status and flow
 Chapter status feeds Story Flow, which turns beats into chapters. Word counts feed Writing Stats.
 
@@ -352,7 +357,7 @@ Settings is grouped by what you are trying to do, not by data model:
 The search box above the nav finds controls, not just sections: type `cache` to land on the cache rows of the models page. `↑`/`↓` move, `Enter` jumps and focuses the control, `Esc` clears.
 
 ## Language
-Appearance → Language switches the interface between English (US), English (UK), English (1700s), Bahasa Indonesia, Español, हिन्दी, 日本語 and Pirate English. English (UK) uses British spelling. Spanish, Hindi, Japanese, Pirate and 1700s English are beta: their daily studio is translated, while advanced settings fall back to English and say so. Pirate and 1700s English are voices, so documents and exported EPUBs stay tagged as English.
+Appearance → Language switches the interface between English (US), English (UK), English (1700s), Bahasa Indonesia, Español, हिन्दी, 日本語 and Pirate English. English (UK) uses British spelling. Every locale is out of beta: the project studio, writing rail and Story Bible reading are translated, and a rare untranslated advanced label falls back to English without a badge. Pirate and 1700s English are voices, so documents and exported EPUBs stay tagged as English.
 
 ## Simple vs advanced
 Simple mode hides advanced model parameters and the Extend group. Nothing is removed — *Show advanced settings*, also in the palette, brings everything back, and the choice is remembered.

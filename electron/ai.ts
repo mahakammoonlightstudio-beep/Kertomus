@@ -31,6 +31,14 @@ export interface GenOptions {
   thinkingBudget?: number;
   toolsEnabled?: boolean;
   projectId?: string | null;
+  /** Chat only receives note tools; Agent receives the permitted registry. */
+  toolScope?: 'chat' | 'agent';
+  /** Resolved category names; absent means legacy/full access. */
+  allowedTools?: string[];
+  /** False blocks connected MCP tools even when servers are running. */
+  allowMcp?: boolean;
+  /** Chat's independent web-research switch (v1.3.5). */
+  webSearch?: boolean;
   /** The chat this run belongs to — tools like set_mode write to its row. */
   chatId?: string | null;
 }
@@ -265,7 +273,10 @@ async function runOpenAINonStream(
     };
     if (opts.maxTokens) body.max_tokens = opts.maxTokens;
     if (allowTools && opts.toolsEnabled) {
-      body.tools = toolDefsForApi().map((t) => ({ type: 'function', function: t }));
+      body.tools = toolDefsForApi({
+        scope: opts.toolScope, web: opts.webSearch,
+        allowedTools: opts.allowedTools, allowMcp: opts.allowMcp
+      }).map((t) => ({ type: 'function', function: t }));
       body.tool_choice = 'auto';
     }
     const outcome = await tryHttpRequest((b) => `${b}/chat/completions`, bases, { method: 'POST', headers, body: JSON.stringify(body) }, null, aborted);
@@ -296,7 +307,10 @@ async function runOpenAINonStream(
         if (!tc?.function?.name) continue;
         let input: any = {};
         try { input = JSON.parse(tc.function.arguments || '{}'); } catch { input = {}; }
-        const result = await executeToolCall({ name: tc.function.name, input } as ToolCall, { projectId: opts.projectId, chatId: opts.chatId });
+        const result = await executeToolCall({ name: tc.function.name, input } as ToolCall, {
+          projectId: opts.projectId, chatId: opts.chatId, toolScope: opts.toolScope, webSearch: opts.webSearch,
+          allowedTools: opts.allowedTools, allowMcp: opts.allowMcp
+        });
         toolsUsed.push(tc.function.name);
         onChunk({ type: 'tool', tool: { name: tc.function.name, result } });
         messages.push({ role: 'tool', tool_call_id: tc.id, content: result });
@@ -327,7 +341,10 @@ async function runOpenAI(
   };
   if (opts.maxTokens) body.max_tokens = opts.maxTokens;
   if (allowTools && opts.toolsEnabled) {
-    body.tools = toolDefsForApi().map((t) => ({ type: 'function', function: t }));
+    body.tools = toolDefsForApi({
+      scope: opts.toolScope, web: opts.webSearch,
+      allowedTools: opts.allowedTools, allowMcp: opts.allowMcp
+    }).map((t) => ({ type: 'function', function: t }));
     body.tool_choice = 'auto';
   }
 
@@ -458,7 +475,10 @@ async function runOpenAI(
         let input: any = {};
         try { input = JSON.parse(t.args || '{}'); } catch { input = {}; }
         tcMessages.push({ id: t.id, type: 'function', function: { name: t.name, arguments: t.args || '{}' } });
-        const result = await executeToolCall({ name: t.name, input } as ToolCall, { projectId: opts.projectId, chatId: opts.chatId });
+        const result = await executeToolCall({ name: t.name, input } as ToolCall, {
+          projectId: opts.projectId, chatId: opts.chatId, toolScope: opts.toolScope, webSearch: opts.webSearch,
+          allowedTools: opts.allowedTools, allowMcp: opts.allowMcp
+        });
         toolsUsed.push(t.name);
         onChunk({ type: 'tool', tool: { name: t.name, result } });
         toolResults.push({ role: 'tool', tool_call_id: t.id, content: result });
@@ -532,7 +552,10 @@ async function runAnthropic(
     delete body.top_p;
   }
   if (allowTools && opts.toolsEnabled) {
-    body.tools = toolDefsForApi();
+    body.tools = toolDefsForApi({
+      scope: opts.toolScope, web: opts.webSearch,
+      allowedTools: opts.allowedTools, allowMcp: opts.allowMcp
+    });
   }
 
   const toolsUsed: string[] = [];
@@ -679,7 +702,10 @@ async function runAnthropic(
       chatMsgs.push({ role: 'assistant', content: contentBlocks });
       const results: any[] = [];
       for (const t of toolUses) {
-        const result = await executeToolCall({ name: t.name, input: t.input } as ToolCall, { projectId: opts.projectId, chatId: opts.chatId });
+        const result = await executeToolCall({ name: t.name, input: t.input } as ToolCall, {
+          projectId: opts.projectId, chatId: opts.chatId, toolScope: opts.toolScope, webSearch: opts.webSearch,
+          allowedTools: opts.allowedTools, allowMcp: opts.allowMcp
+        });
         toolsUsed.push(t.name);
         onChunk({ type: 'tool', tool: { name: t.name, result } });
         results.push({ type: 'tool_result', tool_use_id: t.id, content: result });

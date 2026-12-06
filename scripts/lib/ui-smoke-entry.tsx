@@ -11,6 +11,8 @@ import { StoryBibleView } from '../../src/components/StoryBibleView';
 import { SettingsView } from '../../src/components/SettingsView';
 import { ChatView } from '../../src/components/ChatView';
 import { WritingView } from '../../src/components/WritingView';
+import { ChaptersView } from '../../src/components/ChaptersView';
+import { FlowView } from '../../src/components/FlowView';
 import { AgentHome } from '../../src/components/AgentHome';
 import { Composer } from '../../src/components/Composer';
 import { FilePreviewModal } from '../../src/components/FilePreviewModal';
@@ -19,6 +21,10 @@ import { ModelCapabilityCard, ModelProfileRows } from '../../src/components/Mode
 import { resolveModelProfile } from '../../src/lib/modelCaps';
 import { renderMarkdownSync, highlightCacheStats } from '../../src/markdown';
 import { GuideView } from '../../src/components/GuideView';
+import { NotesView } from '../../src/components/NotesView';
+import { ProjectsView } from '../../src/components/ProjectsView';
+import { NewProjectModal } from '../../src/components/NewProjectModal';
+import { StoryImportModal } from '../../src/components/StoryImportModal';
 import { ShortcutsSheet } from '../../src/components/ShortcutsSheet';
 import { WhatsNewModal } from '../../src/components/WhatsNewModal';
 import { useData } from '../../src/store';
@@ -40,8 +46,8 @@ export function smoke(): Record<string, string> {
   // plus one section component. This is what keeps a moved control from
   // silently disappearing behind a nav entry.
   const settingsSections = [
-    'providers', 'models', 'behavior', 'styles', 'skills', 'agentmd',
-    'appearance', 'memory', 'usage', 'data', 'plugins', 'automations', 'mcp', 'about'
+    'general', 'providers', 'models', 'behavior', 'styles', 'skills', 'agentmd',
+    'appearance', 'memory', 'usage', 'data', 'plugins', 'automations', 'mcp', 'support', 'about'
   ];
   for (const s of settingsSections) {
     render('settings-' + s, <SettingsView initialSection={s} />);
@@ -54,6 +60,24 @@ export function smoke(): Record<string, string> {
   // broken shelf/bench import is caught here rather than on first launch.
   render('writeHome', <WritingView />);
   render('agentHome', <AgentHome />);
+  render('notes', <NotesView />);
+  render('chapters', <ChaptersView />);
+  render('flow', <FlowView />);
+  // Project studio: the empty project page and the full new-book dialog (cover
+  // preview, genre, targets) render without a display.
+  render('projects', <ProjectsView />);
+  render('newProject', <NewProjectModal open onClose={() => {}} />);
+  render('storyImport', (
+    <StoryImportModal
+      files={[
+        { name: 'lore-notes.md', content: '# The Salt Archive\nA drowned archive.\n# The Tide Ledger\nEvery debt is written here.' }
+      ]}
+      existingTitles={['The Tide Ledger']}
+      defaultKind="lore"
+      onClose={() => {}}
+      onImport={async () => true}
+    />
+  ));
   // Guide: shell + a real article body (tokens rewritten, markdown rendered),
   // plus the two global overlays that read store flags.
   render('guide', <GuideView />);
@@ -81,7 +105,9 @@ export function smoke(): Record<string, string> {
       effModel="mock-model" effProvider={null} allModels={['mock-model']} onPickModel={() => {}}
       thinkOn={false} setThinkOn={() => {}} thinkSupport="yes" thinkingUi="auto" thinkLevelMode="auto"
       thinkBudget={4096} setThinkBudget={() => {}} maxThinkBudget={50000}
-      agentMode={false} onToggleAgent={() => {}} mode="write" onPickMode={() => {}}
+      webSearchOn={false} onToggleWebSearch={() => {}} toolsOn={false} onToggleTools={() => {}}
+      toolCategories={[]} onToggleToolCategory={() => {}} workspace="chat"
+      agentMode={false} onToggleAgent={() => {}} mode={null} onPickMode={() => {}}
       skillsOn={[]} onRunSkillCommand={() => {}}
       chatProjectId={null} onPickProject={() => {}} onDetachProject={() => {}}
       goal={null} setGoal={() => {}} wordCount={0}
@@ -96,7 +122,9 @@ export function smoke(): Record<string, string> {
       effModel="mock-model" effProvider={null} allModels={['mock-model']} onPickModel={() => {}}
       thinkOn setThinkOn={() => {}} thinkSupport={support} thinkingUi={ui}
       thinkBudget={4096} setThinkBudget={() => {}} maxThinkBudget={50000}
-      agentMode={false} onToggleAgent={() => {}} mode="write" onPickMode={() => {}}
+      webSearchOn={false} onToggleWebSearch={() => {}} toolsOn={false} onToggleTools={() => {}}
+      toolCategories={[]} onToggleToolCategory={() => {}} workspace="chat"
+      agentMode={false} onToggleAgent={() => {}} mode={null} onPickMode={() => {}}
       skillsOn={[]} onRunSkillCommand={() => {}}
       chatProjectId={null} onPickProject={() => {}} onDetachProject={() => {}}
       goal={null} setGoal={() => {}} wordCount={(input.trim().match(/\S+/g) || []).length}

@@ -24,6 +24,12 @@ The header shows the model, the token meter and the project chip. Each chat keep
 - session goal — a pinned instruction injected into every prompt,
 - per-chat skill opt-outs.
 
+## Tool calling
+Chat and Agent each start with tool calling **off** and keep separate switches. In **Settings → Chat Behavior** you choose the default categories for new sessions — planning notes, story bible, chapters, projects, memory, modes and skills, Web, and MCP — and each chat's **Tools** menu can override that list or return to the desk defaults. The menu shows how many categories are on and which ones; Settings has a Reset defaults button for each desk. Only the enabled categories reach the model, and the main process refuses calls from disabled ones. **Web** research is itself a category, so turning it on also opts that desk into tool calling.
+
+## Modes
+Modes are optional and start **off**. Open the mode menu in the composer to choose Plan or Brainstorm in Chat, or Plan, Brainstorm, Write or Edit in Agent. A reply written in a mode gets a coloured divider in the transcript; a plain reply has none. Chat leaves the choice to you. The Agent can turn a mode on and move between modes itself as the work changes. Web research and tool calls appear in an **Activity** dock below the answer, never above it.
+
 ## Organising
 - **Folders** group chats in the sidebar, separately for Chat and Agent. Click a folder to open it and use its `+` to start a chat inside; drag any chat onto a folder to file it, and onto the **Chats** header to take it back out.
 - **Pin** keeps a chat at the top.

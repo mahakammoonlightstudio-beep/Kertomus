@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useData, useUi, dbCall } from '../store';
+import { useData, useUi, dbCall, openPromptInAgent } from '../store';
 import { confirmDialog } from './TextPrompt';
 import { FlowBeat, Chapter } from '../types';
 import { useT } from '../i18nReact';
 import { Icon } from './Icons';
+import { EmptyState } from './EmptyState';
 import { useWriteStats } from '../writeStats';
 
 const ACTS: { id: 1 | 2 | 3; labelKey: string; hintKey: string }[] = [
@@ -269,9 +270,8 @@ export function FlowView() {
         .filter(Boolean)
         .join('\n');
       const prompt = `${t('flow.aiPromptIntro')}\n\n${project.name}\n\n${lines}${chapterMap ? `\n\n${t('flow.aiPromptChapters')}\n${chapterMap}` : ''}\n\n${t('flow.aiPromptAsk')}`;
-      (window as any).__inkwellPendingPrompt = prompt;
-      useData.getState().navigate('chat');
-      window.dispatchEvent(new CustomEvent('inkwell:pending-prompt'));
+      // The outline review uses story tools, so it belongs to Agent, not Chat.
+      await openPromptInAgent(prompt);
     } finally {
       setBusy(false);
     }
@@ -317,7 +317,13 @@ export function FlowView() {
     return (
       <div className="page">
         <h1>{t('flow.title')}</h1>
-        <div className="empty-state">{t('flow.noProject')}</div>
+        <EmptyState
+          className="flow-empty"
+          icon="target"
+          title={t('empty.flowTitle')}
+          description={t('empty.flowSub')}
+          actions={[{ label: t('projects.newProject'), icon: 'plus', onClick: () => ui.openNewProject('flow') }]}
+        />
       </div>
     );
   }

@@ -27,22 +27,45 @@ export interface Project {
   format: WorkFormat;
   /** AI content rating — shapes how the assistant writes/advises. */
   rating: ContentRating;
+  /** Free-text genre, e.g. "Fantasy", "Romance", "Mystery". */
+  genre?: string;
+  /** Planned chapter count; 0 means no target set. */
+  target_chapters?: number;
+  /** Planned total word count; 0 means no target set. */
+  target_words?: number;
+  /** Small data: URL for the cover image (the renderer downscales it first). */
+  cover?: string;
   created_at?: number;
   updated_at?: number;
 }
 export interface Folder { id: string; name: string; project_id: string | null; expanded: number; position: number; /** 'chat' | 'agent' — folders are per workspace (v1.3.0). */ workspace?: string | null; created_at?: number }
-export interface Chat { id: string; title: string; folder_id: string | null; project_id: string | null; model: string | null; system_prompt: string | null; /** 1/0 (DB) or boolean after normalize — pinned chats float to the top. */ pinned?: number | boolean; /** JSON string in the DB; parsed to skill ids this chat opted out of. */ skills_off?: string | string[]; /** JSON string in the DB; skill ids switched on for this chat (/skill). */ skills_on?: string | string[]; /** 1/0 — agent mode (tool loop) for this chat. */ agent_mode?: number | boolean;  /** 'auto' | 'off' | 'low' | 'medium' | 'high' | 'max' — persisted per chat (v8). */
+export interface Chat { id: string; title: string; folder_id: string | null; project_id: string | null; model: string | null; system_prompt: string | null; /** 1/0 (DB) or boolean after normalize — pinned chats float to the top. */ pinned?: number | boolean; /** JSON string in the DB; parsed to skill ids this chat opted out of. */ skills_off?: string | string[];   /** JSON string in the DB; skill ids switched on for this chat (/skill). */ skills_on?: string | string[]; /** JSON array override for tool categories; null inherits desk defaults. */ tool_categories?: string | string[] | null; /** 1/0 — agent mode (tool loop) for this chat. */ agent_mode?: number | boolean;  /** 'auto' | 'off' | 'low' | 'medium' | 'high' | 'max' — persisted per chat (v8). */
   think_level?: string | null;
   /** 'plan' | 'brainstorm' | 'write' | 'edit' — the chat's working mode. */ chat_mode?: string | null;
   /** Which Advance section owns this session: 'chat' or 'agent'. */ workspace?: string | null;
   created_at?: number; updated_at?: number }
 /** Metadata for one file stored with a sent message (no body — see readMessageFile). */
 export interface MessageFileMeta { id: string; name: string; kind: 'file' | 'story' | 'chapter'; bytes: number }
-export interface Message { id: string; chat_id: string; role: 'user' | 'assistant' | 'system'; content: string; thinking: string | null; model: string | null; /** Assistant rows only: the user turn this reply answers. Replies sharing it are variants of one turn. */ parent_id?: string | null; tokens_in?: number | null; tokens_out?: number | null; /** Prompt tokens served from the provider's prompt cache (null = unknown). */ tokens_cached?: number | null; /** Files attached when this message was sent (metadata only). */ files?: MessageFileMeta[]; /** Tool calls with their readable detail, persisted with the reply. */ toolSteps?: ToolStep[]; created_at?: number }
+export interface Message { id: string; chat_id: string; role: 'user' | 'assistant' | 'system'; content: string; thinking: string | null; model: string | null; /** Assistant rows only: the user turn this reply answers. Replies sharing it are variants of one turn. */ parent_id?: string | null; tokens_in?: number | null; tokens_out?: number | null; /** Prompt tokens served from the provider's prompt cache (null = unknown). */ tokens_cached?: number | null; /** Files attached when this message was sent (metadata only). */ files?: MessageFileMeta[];   /** Tool calls with their readable detail, persisted with the reply. */ toolSteps?: ToolStep[]; /** Mode this reply was written in; null = plain, no mode block. */ mode?: string | null; created_at?: number }
 import type { ToolStep } from './lib/toolProgress';
 /** One reply style (persona/tone injected as a system fragment). */
 export interface StyleRow { id: string; name: string; content: string; builtin: number; created_at?: number; updated_at?: number }
 export interface Memory { id: string; content: string; source: string; created_at?: number }
+/** One planning note saved from Chat (v1.3.5). Chat writes it; Agent and
+ *  Writing read it as prompt context. */
+export interface Note {
+  id: string;
+  project_id: string | null;
+  chat_id: string | null;
+  kind: 'plan' | 'brainstorm';
+  title: string;
+  content: string;
+  source: 'chat' | 'manual' | 'agent';
+  /** 1/0 — include this note in the Agent/Writing system prompt. */
+  included: number | boolean;
+  created_at?: number;
+  updated_at?: number;
+}
 export type StoryKind = 'world' | 'location' | 'character' | 'item' | 'lore';
 export interface StoryEntry { id: string; project_id: string; kind: StoryKind; title: string; content: string; tags: string; /** JSON array string of related entry ids. */ links?: string; created_at?: number; updated_at?: number }
 export interface Chapter { id: string; project_id: string; title: string; content: string; status: 'draft' | 'revising' | 'done'; position: number; created_at?: number; updated_at?: number }
@@ -371,6 +394,8 @@ export interface InkwellApi {
   exportEpub(name: string, author: string, chapters: { title: string; content: string }[], lang?: string): Promise<{ ok: boolean; data?: string; error?: string }>;
   /** Native open-file dialog → picked files' absolute paths (empty if cancelled). */
   pickFiles(): Promise<string[]>;
+  /** Native image picker for a project cover → a small data: URL (or null). */
+  pickImage(): Promise<{ name: string; dataUrl: string; bytes: number } | null>;
   /** Read text files picked via pickFiles. Defaults to 300 KB per file; pass
    *  a higher cap (max 2 MB) for Story Bible imports. Binary files are skipped. */
   readFiles(paths: string[], maxBytes?: number): Promise<{ name: string; content: string; size?: number }[]>;
@@ -397,6 +422,14 @@ export interface GenerateRequest {
   thinkingBudget?: number;
   toolsEnabled?: boolean;
   projectId?: string | null;
+  /** Which tool set the main process may advertise/run (v1.3.5). */
+  toolScope?: 'chat' | 'agent';
+  /** Resolved names from the composer's categories; main filters and enforces. */
+  allowedTools?: string[];
+  /** MCP category switch; false blocks mcp__* tools. */
+  allowMcp?: boolean;
+  /** Web research switch; both desks get web tools only when this is true. */
+  webSearch?: boolean;
 }
 
 export interface GenResultData {

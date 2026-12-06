@@ -1,12 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useData, useSettings, useUi, dbCall, uid, createProjectUi } from '../store';
-import { Chapter, Provider } from '../types';
+import { Chapter, Provider, StoryEntry, StoryKind } from '../types';
+import { useMarkdown, hardenLinks } from '../markdown';
 import { useT, translate } from '../i18nReact';
 import { Icon } from './Icons';
 import { diffCounts, diffWords } from '../lib/textDiff';
-import { buildSkillsBlock } from '../lib/prompt';
+import { buildNotesBlock, buildSkillsBlock } from '../lib/prompt';
 import { RevisionTimeline } from './RevisionTimeline';
+import { ModelPicker } from './ModelPicker';
 import { WritingHome } from './WritingHome';
+import { StoryImportModal } from './StoryImportModal';
+import { guessKindFromName, type ParsedEntry, type SourceFile } from '../lib/storyImport';
 
 const wordCount = (s: string) => (s.trim() ? s.trim().split(/\s+/).length : 0);
 
@@ -28,6 +32,7 @@ type Pending = {
   scope: 'passage' | 'chapter';
 };
 const ACTIONS: Action[] = ['critique', 'rephrase', 'expand', 'shrink'];
+const BIBLE_KINDS: StoryKind[] = ['world', 'location', 'character', 'item', 'lore'];
 
 /** What each button actually asks the model for. */
 const INSTRUCTIONS: Record<Action, string> = {
@@ -61,7 +66,9 @@ export function WritingView() {
   const projects = useData((s) => s.projects);
   const providers = useData((s) => s.providers);
   const skills = useData((s) => s.skills);
+  const notes = useData((s) => s.notes);
   const activeProjectId = useData((s) => s.activeProjectId);
+  const story = useData((s) => s.story);
   const writingChapterRequest = useData((s) => s.writingChapterRequest);
   const lastWritingChapterId = useData((s) => s.writingChapterId);
 
@@ -83,6 +90,18 @@ export function WritingView() {
   // Novel switcher: a panel over the board so changing project or chapter
   // never means leaving the draft.
   const [pickerOpen, setPickerOpen] = useState(false);
+  // The left rail has two shelves: the manuscript and the bible. The bible is
+  // no longer a separate page you visit and leave; it reads beside the page.
+  const [leftTab, setLeftTab] = useState<'chapters' | 'bible'>('chapters');
+  const [bibleQuery, setBibleQuery] = useState('');
+  const [bibleKind, setBibleKind] = useState<StoryKind | 'all'>('all');
+  const [bibleId, setBibleId] = useState<string | null>(null);
+  const [bibleEditing, setBibleEditing] = useState(false);
+  const [bibleDraft, setBibleDraft] = useState({ title: '', content: '' });
+  const [bibleImportFiles, setBibleImportFiles] = useState<SourceFile[] | null>(null);
+  const bibleMdRef = useRef<HTMLDivElement | null>(null);
+  // Focus mode: the page and nothing else.
+  const [focusMode, setFocusMode] = useState(false);
   // Chapter-scoped revision history: the board is where rewrites happen, so
   // the timeline belongs one click away from the draft.
   const [timelineOpen, setTimelineOpen] = useState(false);
@@ -117,12 +136,64 @@ export function WritingView() {
     () => buildSkillsBlock(writingSkills as any) || '',
     [writingSkills]
   );
+  // Planning notes from Chat ride in the AI editor's system prompt, so a
+  // revision follows the plan without the writer pasting it in again.
+  const writingNotes = useMemo(
+    () => notes.filter((n) => Number(n.included) === 1 && (!n.project_id || n.project_id === activeProjectId)),
+    [notes, activeProjectId]
+  );
+  const notesBlock = useMemo(() => buildNotesBlock(writingNotes) || '', [writingNotes]);
   const novels = useMemo(
     () => [...projects].sort((a, b) => a.name.localeCompare(b.name)),
     [projects]
   );
   const chaptersOf = (projectId: string) =>
     chapters.filter((c) => c.project_id === projectId).sort((a, b) => a.position - b.position);
+
+  // ---- Story bible rail ----
+  const bibleScoped = useMemo(
+    () => story.filter((e) => !activeProjectId || e.project_id === activeProjectId),
+    [story, activeProjectId]
+  );
+  const bibleList = useMemo(() => {
+    const q = bibleQuery.trim().toLowerCase();
+    return bibleScoped
+      .filter((e) => bibleKind === 'all' || e.kind === bibleKind)
+      .filter((e) => !q || e.title.toLowerCase().includes(q) || e.content.toLowerCase().includes(q))
+      .sort((a, b) => a.title.localeCompare(b.title));
+  }, [bibleScoped, bibleKind, bibleQuery]);
+  const bibleEntry: StoryEntry | null = bibleScoped.find((e) => e.id === bibleId) || null;
+  const bibleHtml = useMarkdown(bibleEntry?.content || '');
+  const bibleBlock = useMemo(
+    () => (bibleEntry ? `## Story Bible — ${bibleEntry.title} (${bibleEntry.kind})\n${bibleEntry.content}` : ''),
+    [bibleEntry]
+  );
+
+  useEffect(() => {
+    if (bibleMdRef.current) hardenLinks(bibleMdRef.current);
+  }, [bibleHtml, bibleId]);
+
+  // A different novel has a different bible; keeping the old entry selected
+  // would show a character from another book beside this manuscript.
+  useEffect(() => {
+    setBibleId(null);
+    setBibleEditing(false);
+  }, [activeProjectId]);
+
+  useEffect(() => {
+    if (!focusMode) return;
+    // Focus means the page and nothing else, including the app rail. Restore
+    // the exact prior state on exit (or unmount) so a deliberately hidden
+    // sidebar is not forced open by leaving focus.
+    const sidebarWasHidden = useUi.getState().sidebarHidden;
+    if (!sidebarWasHidden) useUi.getState().setSidebarHidden(true);
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setFocusMode(false); };
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      if (!sidebarWasHidden) useUi.getState().setSidebarHidden(false);
+    };
+  }, [focusMode]);
 
   // Escape closes the novel switcher like any other panel.
   useEffect(() => {
@@ -175,6 +246,10 @@ export function WritingView() {
       return;
     }
     setSelectedId(writingChapterRequest.chapterId);
+    // This is an instruction, not a mode. Leaving it in the store made every
+    // later visit to Writing replay the old chapter jump (and dragged the shelf
+    // straight back onto the board). Consume it after the selection lands.
+    useData.setState({ writingChapterRequest: null });
   }, [writingChapterRequest?.at, activeProjectId]);
 
   // Keep the store in step with the page actually open. A settings detour (or
@@ -308,6 +383,104 @@ export function WritingView() {
     }
   }
 
+  // ---- Bible rail actions ----
+  function openBibleEntry(entry: StoryEntry) {
+    setBibleId(entry.id);
+    setBibleEditing(false);
+  }
+
+  function beginBibleEdit() {
+    if (!bibleEntry) return;
+    setBibleDraft({ title: bibleEntry.title, content: bibleEntry.content });
+    setBibleEditing(true);
+  }
+
+  async function saveBibleEntry() {
+    if (!bibleEntry || !bibleDraft.title.trim()) return;
+    try {
+      await dbCall('updateStory', {
+        id: bibleEntry.id,
+        title: bibleDraft.title.trim(),
+        content: bibleDraft.content,
+        tags: bibleEntry.tags,
+        links: bibleEntry.links
+      });
+      await useData.getState().reloadStory();
+      setBibleEditing(false);
+      ui.toast(t('writing.bibleSaved'), 'ok');
+    } catch (e: any) {
+      ui.toast(e?.message || String(e), 'error');
+    }
+  }
+
+  /** Markdown/TXT/JSON/CSV files go straight into the open novel's bible,
+   *  without leaving the page or detouring through the full Story Bible. */
+  async function pickBibleImport() {
+    try {
+      const paths = await window.inkwell.pickFiles();
+      if (!paths.length) return;
+      const rows = await window.inkwell.readFiles(paths, 2_000_000);
+      if (!rows.length) { ui.toast(t('story.attachTooBig'), 'error'); return; }
+      setBibleQuery('');
+      setBibleKind('all');
+      setBibleId(null);
+      setBibleEditing(false);
+      setBibleImportFiles(rows);
+    } catch (e: any) {
+      ui.toast(e?.message || t('story.importFailed'), 'error');
+    }
+  }
+
+  async function runBibleImport(entries: ParsedEntry[]): Promise<boolean> {
+    if (!activeProjectId) return false;
+    try {
+      const res = await dbCall<{ imported: number }>('importStoryEntries', {
+        projectId: activeProjectId,
+        entries
+      });
+      await useData.getState().reloadStory();
+      const first = entries[0];
+      const fresh = first
+        ? useData.getState().story.find((e) => e.project_id === activeProjectId && e.title === first.title)
+        : null;
+      if (fresh) openBibleEntry(fresh);
+      ui.toast(t('story.importDone').replace('{n}', String(res?.imported ?? entries.length)), 'ok');
+      return true;
+    } catch (e: any) {
+      ui.toast(e?.message || t('story.importFailed'), 'error');
+      return false;
+    }
+  }
+
+  /** Put a canon link at the caret so the sentence can point at the entry
+   *  without copying a whole character sheet into the prose. */
+  function insertBibleLink() {
+    if (!bibleEntry) return;
+    if (!selected) { ui.toast(t('writing.noChapter'), 'error'); return; }
+    const token = `[[${bibleEntry.title}]]`;
+    const el = taRef.current;
+    const start = el?.selectionStart ?? content.length;
+    const end = el?.selectionEnd ?? content.length;
+    const next = content.slice(0, start) + token + content.slice(end);
+    setContent(next);
+    setDirty(true);
+    window.setTimeout(() => {
+      el?.focus();
+      el?.setSelectionRange(start + token.length, start + token.length);
+    }, 0);
+    ui.toast(t('writing.bibleInserted'), 'ok');
+  }
+
+  async function changeStatus(status: Chapter['status']) {
+    if (!selected) return;
+    try {
+      await dbCall('updateChapter', { id: selected.id, status });
+      await useData.getState().reloadChapters();
+    } catch (e: any) {
+      ui.toast(e?.message || String(e), 'error');
+    }
+  }
+
   // ---- AI editor ----
   /** Selected text + its offsets, otherwise the whole chapter. The offsets are
    *  what let Apply touch only the selection and let Text Dump restore it to
@@ -372,7 +545,7 @@ export function WritingView() {
         },
         model: model!,
         messages: [
-          { role: 'system', content: writingSkillsBlock ? `${SYSTEM}\n\n${writingSkillsBlock}` : SYSTEM },
+          { role: 'system', content: [SYSTEM, bibleBlock, notesBlock, writingSkillsBlock].filter(Boolean).join('\n\n') },
           { role: 'user', content: `${instruction}\n\n---\n${text}` }
         ],
         temperature: 0.7,
@@ -452,16 +625,48 @@ export function WritingView() {
   // toolbar. The board only earns its chrome once there is a book to write in.
   if (!project) return <WritingHome />;
 
+  const targetChapters = Number(project.target_chapters) || 0;
+  const totalWords = scoped.reduce((n, c) => n + wordCount(c.content), 0);
+  const chapterPct = targetChapters > 0 ? Math.min(100, Math.round((scoped.length / targetChapters) * 100)) : 0;
+  const targetWords = Number(project.target_words) || 0;
+  const wordPct = targetWords > 0 ? Math.min(100, Math.round((totalWords / targetWords) * 100)) : 0;
+  const readMinutes = Math.max(1, Math.round(totalWords / 220));
+  const bibleImportDefaultKind: StoryKind =
+    (bibleImportFiles?.map((f) => guessKindFromName(f.name)).find(Boolean) as StoryKind | undefined)
+    || (bibleKind === 'all' ? 'lore' : bibleKind);
+
   return (
-    <div className="page write-page">
+    <div className={`page write-page ${focusMode ? 'is-focus' : ''}`}>
       <header className="write-head">
-        <div>
-          <h1>{t('writing.title')}</h1>
+        <div className="write-head-title">
+          <h1>{project.name}</h1>
           <p className="sub">
-            {project ? `${project.name} · ` : ''}{t('writing.sub')}
+            {[project.genre, t('projects.format.' + (project.format || 'novel'))].filter(Boolean).join(' · ')}
+            <span className="dot"> · </span>
+            {t('writing.words').replace('{n}', totalWords.toLocaleString())}
+            <span className="dot"> · </span>
+            {t('writing.readTime').replace('{n}', String(readMinutes))}
           </p>
+          <div className="write-goal">
+            <span className="wg-label">
+              {targetChapters > 0
+                ? t('writing.progressChapters').replace('{done}', String(scoped.length)).replace('{target}', String(targetChapters))
+                : t('writing.chaptersTab') + ' ' + scoped.length}
+            </span>
+            {targetChapters > 0 && <span className="wg-bar"><i style={{ width: `${chapterPct}%` }} /></span>}
+            {targetWords > 0 && (
+              <>
+                <span className="wg-label">{t('writing.wordsOf').replace('{words}', totalWords.toLocaleString()).replace('{target}', targetWords.toLocaleString())}</span>
+                <span className="wg-bar"><i style={{ width: `${wordPct}%` }} /></span>
+              </>
+            )}
+          </div>
         </div>
         <div className="write-head-right">
+          <button className={`small ${focusMode ? 'primary' : 'ghost'}`} onClick={() => setFocusMode((v) => !v)}
+            title={focusMode ? t('writing.focusExit') : t('writing.focusHint')} aria-pressed={focusMode}>
+            <Icon name={focusMode ? 'expand' : 'panelLeft'} size={13} /> {focusMode ? t('writing.focusExit') : t('writing.focus')}
+          </button>
           <button className={`small ${pickerOpen ? 'primary' : ''}`} onClick={() => setPickerOpen((v) => !v)}
             title={t('writing.switchHint')} aria-expanded={pickerOpen}>
             <Icon name="folder" size={13} /> {t('writing.projects')}
@@ -525,22 +730,108 @@ export function WritingView() {
       )}
 
       <div className="write-body">
-        <aside className="write-chapters" aria-label={t('writing.chapters')}>
-          <div className="write-chapters-head">
-            <span>{t('writing.chapters')}</span>
-            <button className="small ghost" onClick={() => { void newChapter(); }}
-              title={t('writing.newChapter')} aria-label={t('writing.newChapter')}>
-              <Icon name="plus" size={12} />
+        <aside className="write-chapters" aria-label={leftTab === 'chapters' ? t('writing.chapters') : t('writing.bibleTab')}>
+          <div className="write-rail-tabs" role="tablist">
+            <button role="tab" aria-selected={leftTab === 'chapters'}
+              className={leftTab === 'chapters' ? 'on' : ''}
+              onClick={() => setLeftTab('chapters')}>
+              <Icon name="book" size={12} /> {t('writing.chaptersTab')} <em>{scoped.length}</em>
+            </button>
+            <button role="tab" aria-selected={leftTab === 'bible'}
+              className={leftTab === 'bible' ? 'on' : ''}
+              onClick={() => setLeftTab('bible')}>
+              <Icon name="scroll" size={12} /> {t('writing.bibleTab')} <em>{bibleScoped.length}</em>
             </button>
           </div>
-          {scoped.map((c) => (
-            <button key={c.id} className={`write-chapter ${c.id === selectedId ? 'active' : ''}`}
-              onClick={() => { void openChapter(c.id); }}>
-              <span className="wc-title">{c.title}</span>
-              <span className="wc-words">{wordCount(c.content)}</span>
-            </button>
-          ))}
-          {!scoped.length && <div className="hint">{t('writing.noChapters')}</div>}
+
+          {leftTab === 'bible' && (
+            <div className="bible-rail-head">
+              <button className="small ghost" onClick={() => { void pickBibleImport(); }}
+                title={t('story.importHint')} aria-label={t('story.import')}>
+                <Icon name="download" size={11} /> {t('story.import')}
+              </button>
+            </div>
+          )}
+
+          {leftTab === 'chapters' ? (
+            <>
+              <div className="write-chapters-head">
+                <span>{t('writing.chapters')}</span>
+                <button className="small ghost" onClick={() => { void newChapter(); }}
+                  title={t('writing.newChapter')} aria-label={t('writing.newChapter')}>
+                  <Icon name="plus" size={12} />
+                </button>
+              </div>
+              {scoped.map((c) => (
+                <button key={c.id} className={`write-chapter ${c.id === selectedId ? 'active' : ''}`}
+                  onClick={() => { void openChapter(c.id); }}>
+                  <span className={`wc-dot ${c.status}`} aria-hidden="true" />
+                  <span className="wc-title">{c.title}</span>
+                  <span className="wc-words">{wordCount(c.content)}</span>
+                </button>
+              ))}
+              {!scoped.length && <div className="hint">{t('writing.noChapters')}</div>}
+            </>
+          ) : bibleEditing && bibleEntry ? (
+            <div className="bible-edit">
+              <input value={bibleDraft.title} onChange={(e) => setBibleDraft({ ...bibleDraft, title: e.target.value })}
+                placeholder={t('story.titleField')} aria-label={t('story.titleField')} />
+              <textarea rows={10} value={bibleDraft.content}
+                onChange={(e) => setBibleDraft({ ...bibleDraft, content: e.target.value })}
+                placeholder={t('story.content') + '…'} />
+              <div className="bible-actions">
+                <button className="small primary" onClick={() => { void saveBibleEntry(); }} disabled={!bibleDraft.title.trim()}>
+                  <Icon name="check" size={12} /> {t('writing.bibleSave')}
+                </button>
+                <button className="small ghost" onClick={() => setBibleEditing(false)}>{t('writing.bibleCancel')}</button>
+              </div>
+            </div>
+          ) : bibleEntry ? (
+            <div className="bible-detail">
+              <div className="bible-detail-head">
+                <button className="small ghost bible-back" onClick={() => setBibleId(null)} aria-label={t('app.clearSearch')}>
+                  <Icon name="chevronRight" size={12} />
+                </button>
+                <span className={`bible-kind kind-${bibleEntry.kind}`}>{t('story.' + bibleEntry.kind)}</span>
+              </div>
+              <h4>{bibleEntry.title}</h4>
+              <div className="bible-md" ref={bibleMdRef} dangerouslySetInnerHTML={{ __html: bibleHtml }} />
+              <div className="bible-actions">
+                <button className="small" onClick={insertBibleLink} title={t('writing.bibleInsert')}>
+                  <Icon name="plus" size={12} /> {t('writing.bibleInsert')}
+                </button>
+                <button className="small ghost" onClick={beginBibleEdit}>
+                  <Icon name="pencil" size={12} /> {t('writing.bibleEdit')}
+                </button>
+                <button className="small ghost" onClick={() => useData.getState().navigate('story')}>
+                  <Icon name="book" size={12} /> {t('writing.bibleOpen')}
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="bible-rail">
+              <input value={bibleQuery} onChange={(e) => setBibleQuery(e.target.value)}
+                placeholder={t('writing.bibleSearch')} aria-label={t('writing.bibleSearch')} />
+              <select value={bibleKind} onChange={(e) => setBibleKind(e.target.value as StoryKind | 'all')}
+                aria-label={t('writing.bibleAll')}>
+                <option value="all">{t('writing.bibleAll')}</option>
+                {BIBLE_KINDS.map((k) => <option key={k} value={k}>{t('story.' + k)}</option>)}
+              </select>
+              <div className="bible-list">
+                {bibleList.map((e) => (
+                  <button key={e.id} className="bible-row" onClick={() => openBibleEntry(e)}>
+                    <span className="br-title">{e.title}</span>
+                    <span className={`br-kind kind-${e.kind}`}>{t('story.' + e.kind)}</span>
+                  </button>
+                ))}
+                {!bibleList.length && <div className="hint">{bibleScoped.length ? t('writing.bibleEmpty') : t('story.nothing')}</div>}
+              </div>
+              {bibleScoped.length > 0 && <div className="hint">{bibleList.length ? t('writing.biblePick') : t('writing.bibleHint')}</div>}
+              <button className="small ghost" onClick={() => useData.getState().navigate('story')}>
+                <Icon name="book" size={12} /> {t('writing.bibleOpen')}
+              </button>
+            </div>
+          )}
         </aside>
 
         <section className="write-board">
@@ -589,7 +880,16 @@ export function WritingView() {
               />
               <div className="write-foot">
                 <span>{t('writing.words').replace('{n}', wordCount(content).toLocaleString())}</span>
-                <span>{selected.status}</span>
+                <span className="write-foot-read">{t('writing.readTime').replace('{n}', String(Math.max(1, Math.round(wordCount(content) / 220))))}</span>
+                <label className="write-status-inline">
+                  <span>{t('writing.status')}</span>
+                  <select value={selected.status} onChange={(e) => { void changeStatus(e.target.value as Chapter['status']); }}
+                    aria-label={t('writing.status')}>
+                    <option value="draft">{t('chapters.draft')}</option>
+                    <option value="revising">{t('chapters.revising')}</option>
+                    <option value="done">{t('chapters.done')}</option>
+                  </select>
+                </label>
               </div>
             </>
           ) : (
@@ -608,11 +908,27 @@ export function WritingView() {
           </div>
           <p className="hint">{t('writing.aiHint')}</p>
 
+          {bibleEntry && (
+            <div className="write-bible-chip" title={t('writing.bibleContextOn')}>
+              <Icon name="scroll" size={12} />
+              <span>{bibleEntry.title}</span>
+              <button onClick={() => setBibleId(null)} aria-label={t('writing.bibleContextOff')}>
+                <Icon name="x" size={10} />
+              </button>
+            </div>
+          )}
+
           {models.length > 0 ? (
-            <select className="write-model" value={model || ''} onChange={(e) => setModel(e.target.value)}
-              aria-label={t('chat.model')}>
-              {models.map((m) => <option key={m} value={m}>{m}</option>)}
-            </select>
+            <ModelPicker
+              providers={providers}
+              value={model}
+              onPick={(m) => setModel(m)}
+              triggerClassName="write-model model-picker-trigger"
+              placeholder={t('chat.noModel')}
+              ariaLabel={t('chat.model')}
+              className="write-model-picker"
+              width={370}
+            />
           ) : (
             <div className="hint">{t('writing.noModel')}</div>
           )}
@@ -691,6 +1007,16 @@ export function WritingView() {
           )}
         </aside>
       </div>
+
+      {bibleImportFiles && (
+        <StoryImportModal
+          files={bibleImportFiles}
+          existingTitles={bibleScoped.map((e) => e.title)}
+          defaultKind={bibleImportDefaultKind}
+          onClose={() => setBibleImportFiles(null)}
+          onImport={runBibleImport}
+        />
+      )}
 
       {timelineOpen && selectedId && (
         <RevisionTimeline

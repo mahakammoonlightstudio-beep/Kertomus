@@ -14,7 +14,7 @@
 import { loadTs } from './lib/load-ts.mjs';
 
 const {
-  dictionaries, translate, LANGS, htmlLang, guideLangFor, toBritishEnglish, isLang
+  dictionaries, translate, LANGS, htmlLang, guideLangFor, toBritishEnglish, isLang, isBetaLang
 } = await loadTs('src/i18n.ts');
 const en1700 = dictionaries.en1700;
 
@@ -34,6 +34,10 @@ const beta = { es, hi, ja, pirate, en1700 };
 check('locales: eight options in a stable order',
   LANGS.map((l) => l.id).join(',') === 'en,en-GB,en1700,id,es,hi,ja,pirate',
   LANGS.map((l) => l.id).join(','));
+
+check('locales: nothing is labelled beta any more',
+  LANGS.every((l) => !/beta/i.test(l.label)) && LANGS.every((l) => isBetaLang(l.id) === false),
+  LANGS.map((l) => l.label).join(','));
 
 check('locales: stored values are validated',
   isLang('en-GB') && isLang('en1700') && isLang('hi') && isLang('ja') && isLang('pirate')
@@ -72,6 +76,14 @@ check('spanish and hindi: cover the same keys', (() => {
   const b = Object.keys(hi).sort().join(',');
   return a === b;
 })(), `${Object.keys(es).length} / ${Object.keys(hi).length}`);
+
+check('v1.3.5 orientation copy ships in every translated locale', (() => {
+  const keys = Object.keys(en).filter((k) => /^(continue|setup|empty)\./.test(k));
+  const missing = ['id', 'es', 'hi', 'ja', 'pirate'].flatMap((lang) =>
+    keys.filter((k) => !(k in dictionaries[lang])).map((k) => `${lang}:${k}`)
+  );
+  return keys.length === 27 && missing.length === 0 ? true : missing.join(',') || `expected 27 keys, saw ${keys.length}`;
+})());
 
 check('beta locales: no key that English does not ship', (() => {
   const bad = Object.values(beta).flatMap((dict) => Object.keys(dict)).filter((k) => !(k in en));

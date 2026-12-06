@@ -64,8 +64,9 @@ check('index: every entry has keywords in both languages',
   SETTINGS_INDEX.every((e) => Array.isArray(e.keywords) && e.keywords.length >= 1));
 check('index: control ids use the set- prefix and are DOM-safe',
   SETTINGS_INDEX.every((e) => /^set-[a-z0-9-]+$/.test(e.id)));
-check('index: the four core surfaces are covered',
-  ['providers', 'models', 'behavior', 'appearance', 'data', 'about'].every((s) => SETTINGS_INDEX.some((e) => e.section === s)));
+check('index: the core surfaces are covered',
+  ['general', 'providers', 'models', 'behavior', 'appearance', 'data', 'support', 'about']
+    .every((s) => SETTINGS_INDEX.some((e) => e.section === s)));
 
 // ------------------------------------------------------------ visibility ---
 const simple = visibleSections('simple');
@@ -73,7 +74,7 @@ const advanced = visibleSections('advanced');
 check('visibility: simple hides plugins/automations/mcp',
   !simple.includes('plugins') && !simple.includes('automations') && !simple.includes('mcp'));
 check('visibility: simple keeps the daily-driver sections',
-  ['providers', 'models', 'behavior', 'styles', 'skills', 'agentmd', 'appearance', 'memory', 'usage', 'data', 'about']
+  ['general', 'providers', 'models', 'behavior', 'styles', 'skills', 'agentmd', 'appearance', 'memory', 'usage', 'data', 'support', 'about']
     .every((s) => simple.includes(s)));
 check('visibility: advanced shows every section', advanced.length === SETTINGS_SECTIONS.length);
 
@@ -111,11 +112,22 @@ check('reset: appearance restores theme, accent and font',
   SECTION_DEFAULTS.appearance?.theme === 'system'
   && SECTION_DEFAULTS.appearance?.accent === '#7c5cff'
   && SECTION_DEFAULTS.appearance?.chatFontSize === 14);
+check('reset: general restores language and layout without touching appearance',
+  SECTION_DEFAULTS.general?.lang === 'en'
+  && SECTION_DEFAULTS.general?.uiScale === 1
+  && SECTION_DEFAULTS.appearance?.uiScale === undefined);
 check('reset: models clears the default ref and overrides',
   SECTION_DEFAULTS.models?.defaultModelRef === null
   && Object.keys(SECTION_DEFAULTS.models?.modelOverrides || {}).length === 0);
-check('reset: behavior restores the thinking defaults',
-  SECTION_DEFAULTS.behavior?.thinkingEnabled === true && SECTION_DEFAULTS.behavior?.thinkingBudget === 4096);
+check('reset: behavior restores thinking, per-desk tools and composer defaults',
+  SECTION_DEFAULTS.behavior?.thinkingEnabled === true
+  && SECTION_DEFAULTS.behavior?.thinkingBudget === 4096
+  && SECTION_DEFAULTS.behavior?.chatToolsEnabled === false
+  && SECTION_DEFAULTS.behavior?.agentToolsEnabled === false
+  && Array.isArray(SECTION_DEFAULTS.behavior?.chatToolCategories)
+  && Array.isArray(SECTION_DEFAULTS.behavior?.agentToolCategories)
+  && SECTION_DEFAULTS.behavior?.sendOnEnter === true
+  && SECTION_DEFAULTS.behavior?.showTokenChips === true);
 
 const failed = results.filter((r) => !r.ok).length;
 console.log(`\n${failed === 0 ? `ALL SETTINGS-INDEX TESTS PASSED (${results.length})` : `${failed} CHECK(S) FAILED`}`);

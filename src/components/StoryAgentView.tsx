@@ -3,6 +3,7 @@ import { useData, useSettings, useUi, dbCall, uid, runAutomations } from '../sto
 import { Provider, StoryPlanRow } from '../types';
 import { useT } from '../i18nReact';
 import { Icon } from './Icons';
+import { ModelPicker } from './ModelPicker';
 import {
   AUDIENCES, Choice, DEFAULT_BRIEF, FORMATS, GENRES, LENGTHS, LENGTH_WORDS, POVS, TONES,
   CastBundle, PremiseOption, StoryBrief, StoryPlanState, EMPTY_PLAN,
@@ -452,9 +453,15 @@ export function StoryAgentView() {
         <div className="agent-model-picker">
           <label>{t('agent.model')}</label>
           {allModels.length > 0 ? (
-            <select value={model || ''} onChange={(e) => setModel(e.target.value || null)} aria-label={t('agent.model')}>
-              {allModels.map((m) => <option key={m} value={m}>{m}</option>)}
-            </select>
+            <ModelPicker
+              providers={providers}
+              value={model}
+              onPick={(m) => setModel(m)}
+              triggerClassName="model-picker-trigger agent-model-trigger"
+              placeholder={t('agent.model')}
+              ariaLabel={t('agent.model')}
+              width={390}
+            />
           ) : (
             <button className="small" onClick={() => navigate('settings')}>
               <Icon name="settings" size={13} /> {t('agent.openSettings')}

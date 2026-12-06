@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useData, dbCall } from '../store';
+import { useData, dbCall, openPromptInAgent } from '../store';
 import { useWriteStats, statsSummary, dayKey, projectStreak, DayStat } from '../writeStats';
 import { useT } from '../i18nReact';
 import { Icon } from './Icons';
@@ -35,6 +35,29 @@ function StatCard({ icon, label, value, sub, accent }: { icon: any; label: strin
       </div>
     </div>
   );
+}
+
+/** A small, dependency-free line for the most recent days. */
+function Sparkline({ values, label }: { values: number[]; label: string }) {
+  const max = Math.max(1, ...values);
+  const step = values.length > 1 ? 156 / (values.length - 1) : 0;
+  const points = values.map((v, i) => `${2 + i * step},${38 - (v / max) * 32}`).join(' ');
+  const area = `2,42 ${points} ${2 + (values.length - 1) * step},42`;
+  return (
+    <svg className="stats-spark" viewBox="0 0 160 44" role="img" aria-label={label}>
+      <polygon points={area} fill="currentColor" opacity="0.08" />
+      <polyline points={points} fill="none" stroke="currentColor" strokeWidth="1.8" vectorEffect="non-scaling-stroke" />
+    </svg>
+  );
+}
+
+function initials(name: string): string {
+  return name.trim().split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase() || '').join('') || '·';
+}
+
+/** Monday/Wednesday/Friday labels in the reader's own locale. */
+function weekdayShort(offset: number): string {
+  return new Date(2024, 0, 1 + offset).toLocaleDateString(undefined, { weekday: 'short' });
 }
 
 export function StatsView() {
@@ -81,6 +104,11 @@ export function StatsView() {
     return cells;
   }, [days]);
 
+  const recent = useMemo(
+    () => Array.from({ length: 14 }, (_, i) => days[dayKey(new Date(Date.now() - (13 - i) * 86400000))]?.delta ?? 0),
+    [days]
+  );
+
   const goalPid = goalProjectId || projects[0]?.id || null;
   const goalProject = projects.find((p) => p.id === goalPid);
   const goal = goalPid ? projectStats[goalPid]?.goal || 0 : 0;
@@ -109,13 +137,12 @@ export function StatsView() {
     [checkChapters]
   );
 
-  function aiAnalyze() {
+  async function aiAnalyze() {
     if (!arcChapters.length) return;
     const list = arcChapters.map((c, i) => `${i + 1}. ${c.title} (${wordCount(c.content)} words)`).join('\n');
     const prompt = `Analyze the story arc of my chapters below. For EACH chapter, rate the stakes/tension level from 1 (calm) to 10 (climax) and give a one-line reason. Use your chapter tools to read them if needed. End with a short verdict: does tension escalate well or flatline?\n\n${list}`;
-    (window as any).__inkwellPendingPrompt = prompt;
-    useData.getState().navigate('chat');
-    window.dispatchEvent(new CustomEvent('inkwell:pending-prompt'));
+    // Chapter tools are Agent tools now; Chat would not be able to read them.
+    await openPromptInAgent(prompt);
   }
 
   const bestDayLabel = summary.best.delta > 0 && summary.best.key
@@ -125,8 +152,20 @@ export function StatsView() {
   return (
     <div className="page">
       <div className="page-narrow">
-        <h1 style={{ display: 'flex', alignItems: 'center', gap: 8 }}><Icon name="target" size={19} /> {t('stats.title')}</h1>
-        <div className="subtitle">{t('stats.sub')}</div>
+        <header className="stats-head">
+          <div className="stats-heading">
+            <span className="stats-kicker"><Icon name="quill" size={12} /> {t('stats.heroKicker')}</span>
+            <h1>{t('stats.title')}</h1>
+            <div className="subtitle">{t('stats.sub')}</div>
+          </div>
+          <div className="stats-now" aria-label={t('stats.totalWords')}>
+            <span className="stats-now-label">{t('stats.totalWords')}</span>
+            <b>{totalWords.toLocaleString()}</b>
+            <Sparkline values={recent} label={t('stats.last14')} />
+            <span className="stats-now-foot">{summary.thisWeek.toLocaleString()} {t('stats.wordsUnit')} · {t('stats.last14')}</span>
+          </div>
+        </header>
+
         <div className="stats-quote">
           <span className="q">“{t('stats.quote')}”</span>
           <span className="by">— {t('stats.quoteBy')}</span>
@@ -134,17 +173,16 @@ export function StatsView() {
 
         <div className="stats-grid">
           <div className="card stat-card goal-card">
-            <div className="stat-icon"><Icon name="target" size={16} /></div>
+            <div className="goal-ring" style={{ ['--goal-pct' as any]: `${goalPct}%` }} aria-label={`${t('stats.dailyGoal')}: ${goalPct}%`}>
+              <span>{goal > 0 ? `${goalPct}%` : '—'}</span>
+              <small>{t('stats.today')}</small>
+            </div>
             <div className="stat-body">
-              <div className="stat-label">{t('stats.dailyGoal')}: {goal > 0 ? `${goal.toLocaleString()} ${t('stats.wordsUnit')}` : '—'}</div>
-              {goal > 0 ? (
-                <>
-                  <div className="stat-value">{goalPct}%</div>
-                  <div className="goal-bar"><i style={{ width: `${goalPct}%` }} /></div>
-                </>
-              ) : (
-                <div className="stat-value">—</div>
-              )}
+              <div className="stat-label">{t('stats.dailyGoal')}</div>
+              <div className="goal-copy">
+                <b>{goalToday.toLocaleString()}</b>
+                <span>{goal > 0 ? `/ ${goal.toLocaleString()} ${t('stats.wordsUnit')}` : t('stats.noGoal')}</span>
+              </div>
               <div className="goal-controls">
                 <select value={goalPid || ''} onChange={(e) => setGoalProjectId(e.target.value || null)} aria-label="Project">
                   {projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
@@ -161,24 +199,31 @@ export function StatsView() {
 
           <StatCard icon="flame" label={t('stats.streak')} accent
             value={<>{summary.streak}<span className="unit"> {t('stats.daysUnit')}</span></>}
-            sub={summary.streak > 0 ? undefined : t('stats.streakStart')} />
+            sub={summary.streak > 0 ? t('stats.streakAlive') : t('stats.streakStart')} />
           <StatCard icon="quill" label={t('stats.today')} value={goalToday.toLocaleString()} sub={t('stats.wordsUnit')} />
           <StatCard icon="clock" label={t('stats.thisWeek')} value={summary.thisWeek.toLocaleString()} sub={t('stats.wordsUnit')} />
           <StatCard icon="bolt" label={t('stats.bestDay')} value={bestDayLabel} />
         </div>
 
-        <div className="card">
-          <h3 style={{ marginTop: 0 }}>{t('stats.activity')}</h3>
-          <div className="hint" style={{ marginBottom: 10 }}>{t('stats.last90')}</div>
-          <div className="heatmap" role="img" aria-label={t('stats.activity')}>
-            {heatCells.map((c) => (
-              <div key={c.key} className={`hm hm-${heatLevel(c.delta)}`} title={`${fmtDate(c.key)}: ${c.delta.toLocaleString()} ${t('stats.wordsUnit')}`} />
-            ))}
+        <div className="card heatmap-card">
+          <div className="stats-card-head">
+            <div>
+              <h3>{t('stats.activity')}</h3>
+              <div className="hint">{t('stats.last90')}</div>
+            </div>
+            <div className="heatmap-legend">
+              <span>{t('stats.less')}</span>
+              <span className="hm hm-0" /><span className="hm hm-1" /><span className="hm hm-2" /><span className="hm hm-3" /><span className="hm hm-4" />
+              <span>{t('stats.more')}</span>
+            </div>
           </div>
-          <div className="heatmap-legend">
-            <span>{t('stats.less')}</span>
-            <span className="hm hm-0" /><span className="hm hm-1" /><span className="hm hm-2" /><span className="hm hm-3" /><span className="hm hm-4" />
-            <span>{t('stats.more')}</span>
+          <div className="heatmap-wrap">
+            <div className="heatmap-days" aria-hidden="true"><span>{weekdayShort(0)}</span><span>{weekdayShort(2)}</span><span>{weekdayShort(4)}</span></div>
+            <div className="heatmap" role="img" aria-label={t('stats.activity')}>
+              {heatCells.map((c) => (
+                <div key={c.key} className={`hm hm-${heatLevel(c.delta)}`} title={`${fmtDate(c.key)}: ${c.delta.toLocaleString()} ${t('stats.wordsUnit')}`} />
+              ))}
+            </div>
           </div>
         </div>
 
@@ -188,26 +233,35 @@ export function StatsView() {
           <StatCard icon="quill" label={t('stats.totalWords')} value={totalWords.toLocaleString()} />
         </div>
 
-        <div className="card">
-          <h3 style={{ marginTop: 0 }}>{t('stats.progressBy')}</h3>
+        <div className="card project-progress-card">
+          <div className="stats-card-head">
+            <div>
+              <h3>{t('stats.progressBy')}</h3>
+              <div className="hint">{t('stats.progressHint')}</div>
+            </div>
+            <span className="stats-count-pill">{perProject.size} {t('app.projects')}</span>
+          </div>
           {[...perProject.entries()].map(([pid, p]) => {
             const st = projectStats[pid];
             const pg = st?.goal || 0;
+            const pct = pg > 0 ? Math.min(100, Math.round((p.words / pg) * 100)) : 0;
             const pstreak = projectStreak(projectDays?.[pid]);
             return (
               <div key={pid} className="proj-progress">
-                <div className="pp-head">
-                  <span className="pp-title">{p.title}</span>
-                  {pg > 0
-                    ? <span className="pp-nums">{p.words.toLocaleString()} / {pg.toLocaleString()} · {Math.min(100, Math.round((p.words / pg) * 100))}%</span>
-                    : <span className="pp-nums dim">{p.chapters} {t('stats.chaptersUnit')} · {t('stats.noGoal')}</span>}
-                </div>
-                {pg > 0 && <div className="goal-bar"><i style={{ width: `${Math.min(100, Math.round((p.words / pg) * 100))}%` }} /></div>}
-                {pstreak > 0 && (
-                  <div className="pp-streak">
-                    <Icon name="flame" size={12} /> {pstreak} {t('stats.daysUnit')}
+                <span className="pp-mark" aria-hidden="true">{initials(p.title)}</span>
+                <div className="pp-body">
+                  <div className="pp-head">
+                    <span className="pp-title">{p.title}</span>
+                    {pg > 0
+                      ? <span className="pp-nums">{p.words.toLocaleString()} / {pg.toLocaleString()} · {pct}%</span>
+                      : <span className="pp-nums dim">{p.words.toLocaleString()} {t('stats.wordsUnit')}</span>}
                   </div>
-                )}
+                  <div className="goal-bar"><i style={{ width: `${pg > 0 ? pct : Math.min(100, Math.max(2, (p.words / Math.max(1, totalWords)) * 100))}%` }} /></div>
+                  <div className="pp-meta">
+                    <span>{p.chapters} {t('stats.chaptersUnit')}</span>
+                    {pstreak > 0 && <span className="pp-streak"><Icon name="flame" size={11} /> {pstreak} {t('stats.daysUnit')}</span>}
+                  </div>
+                </div>
               </div>
             );
           })}

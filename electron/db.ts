@@ -155,6 +155,8 @@ CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT);
 CREATE TABLE IF NOT EXISTS projects (
   id TEXT PRIMARY KEY, name TEXT NOT NULL, description TEXT DEFAULT '',
   context TEXT DEFAULT '', format TEXT DEFAULT 'novel', rating TEXT DEFAULT 'teen',
+  genre TEXT DEFAULT '', target_chapters INTEGER DEFAULT 0,
+  target_words INTEGER DEFAULT 0, cover TEXT DEFAULT '',
   created_at INTEGER, updated_at INTEGER
 );
 CREATE TABLE IF NOT EXISTS folders (
@@ -167,7 +169,7 @@ CREATE TABLE IF NOT EXISTS chats (
   project_id TEXT DEFAULT NULL, model TEXT DEFAULT NULL,
   system_prompt TEXT DEFAULT NULL, pinned INTEGER DEFAULT 0,
   skills_off TEXT DEFAULT '[]', skills_on TEXT DEFAULT '[]',
-  agent_mode INTEGER DEFAULT 0, chat_mode TEXT DEFAULT 'write', workspace TEXT DEFAULT 'chat',
+  agent_mode INTEGER DEFAULT 0, chat_mode TEXT DEFAULT NULL, workspace TEXT DEFAULT 'chat',
   think_level TEXT DEFAULT 'auto',
   created_at INTEGER, updated_at INTEGER
 );
@@ -175,7 +177,7 @@ CREATE TABLE IF NOT EXISTS messages (
   id TEXT PRIMARY KEY, chat_id TEXT NOT NULL, role TEXT NOT NULL,
   content TEXT DEFAULT '', thinking TEXT DEFAULT NULL,
   model TEXT DEFAULT NULL, tokens_in INTEGER, tokens_out INTEGER,
-  tokens_cached INTEGER, parent_id TEXT, created_at INTEGER
+  tokens_cached INTEGER, parent_id TEXT, mode TEXT DEFAULT NULL, created_at INTEGER
 );
 CREATE TABLE IF NOT EXISTS memories (
   id TEXT PRIMARY KEY, content TEXT NOT NULL, source TEXT DEFAULT 'manual',
@@ -251,6 +253,12 @@ CREATE TABLE IF NOT EXISTS story_plans (
   brief TEXT DEFAULT '{}', plan TEXT DEFAULT '{}',
   created_at INTEGER, updated_at INTEGER
 );
+CREATE TABLE IF NOT EXISTS notes (
+  id TEXT PRIMARY KEY, project_id TEXT, chat_id TEXT,
+  kind TEXT DEFAULT 'plan', title TEXT DEFAULT '', content TEXT DEFAULT '',
+  source TEXT DEFAULT 'manual', included INTEGER DEFAULT 1,
+  created_at INTEGER, updated_at INTEGER
+);
 CREATE INDEX IF NOT EXISTS idx_messages_chat ON messages(chat_id);
 CREATE INDEX IF NOT EXISTS idx_messages_chat_created ON messages(chat_id, created_at);
 CREATE INDEX IF NOT EXISTS idx_story_project ON story(project_id);
@@ -263,6 +271,8 @@ CREATE INDEX IF NOT EXISTS idx_story_files_project ON story_files(project_id);
 CREATE INDEX IF NOT EXISTS idx_story_files_entry ON story_files(story_id);
 CREATE INDEX IF NOT EXISTS idx_message_files_message ON message_files(message_id);
 CREATE INDEX IF NOT EXISTS idx_message_files_chat ON message_files(chat_id);
+CREATE INDEX IF NOT EXISTS idx_notes_project ON notes(project_id);
+CREATE INDEX IF NOT EXISTS idx_notes_chat_kind ON notes(chat_id, kind);
 `;
 
 /**
@@ -281,7 +291,7 @@ CREATE INDEX IF NOT EXISTS idx_message_files_chat ON message_files(chat_id);
  * A column/table that already exists is skipped, so partially-migrated and
  * pre-1.2 databases (user_version = 0 with a modern shape) both upgrade safely.
  */
-export const SCHEMA_VERSION = 14;
+export const SCHEMA_VERSION = 18;
 
 function readUserVersion(): number {
   try {
@@ -539,7 +549,7 @@ const MIGRATIONS: { version: number; run: () => void }[] = [
   {
     version: 12,
     run() {
-      // Text Dump (v1.4.0): every AI/manual replacement keeps the text it
+      // Text Dump (v1.3.5): every AI/manual replacement keeps the text it
       // displaced, so a bad rewrite can be recovered without rolling the whole
       // chapter back. `scope` decides whether restore replaces the chapter or
       // splices the old passage back into its original slot.
@@ -580,6 +590,52 @@ const MIGRATIONS: { version: number; run: () => void }[] = [
       for (const [id, category] of Object.entries(shipped)) {
         run('UPDATE skills SET category=? WHERE id=?', [category, id]);
       }
+    }
+  },
+  {
+    version: 15,
+    run() {
+      // Planning notes (v1.3.5). Chat can brainstorm and plan, but it has no
+      // story tools. Its useful output — a plan or a set of options — is kept
+      // here and read by Agent and Writing as prompt context.
+      if (!hasTable('notes')) {
+        execRaw("CREATE TABLE notes (id TEXT PRIMARY KEY, project_id TEXT, chat_id TEXT, kind TEXT DEFAULT 'plan', title TEXT DEFAULT '', content TEXT DEFAULT '', source TEXT DEFAULT 'manual', included INTEGER DEFAULT 1, created_at INTEGER, updated_at INTEGER)");
+      }
+      execRaw('CREATE INDEX IF NOT EXISTS idx_notes_project ON notes(project_id)');
+      execRaw('CREATE INDEX IF NOT EXISTS idx_notes_chat_kind ON notes(chat_id, kind)');
+    }
+  },
+  {
+    version: 16,
+    run() {
+      // Project studio (v1.3.5): a novel now has a genre, a plan for how long
+      // it should be, and an optional cover image. `cover` holds a small data
+      // URL (the renderer downscales it before saving), so the library stays a
+      // single portable file and no path can go stale.
+      addColumn('projects', 'genre', "TEXT DEFAULT ''");
+      addColumn('projects', 'target_chapters', 'INTEGER DEFAULT 0');
+      addColumn('projects', 'target_words', 'INTEGER DEFAULT 0');
+      addColumn('projects', 'cover', "TEXT DEFAULT ''");
+    }
+  },
+  {
+    version: 17,
+    run() {
+      // Per-chat tool categories (v1.3.5). NULL inherits the desk defaults from
+      // Settings; a JSON array is an explicit override, including [] for none.
+      addColumn('chats', 'tool_categories', 'TEXT DEFAULT NULL');
+    }
+  },
+  {
+    version: 18,
+    run() {
+      // Modes are opt-in now: no mode is the default, so an answer can be plain
+      // prose without a prompt block. Old rows used 'write' as an implicit
+      // default (never a meaningful choice for most chats), so clear it once.
+      // Each reply also remembers the mode it was written in, which powers the
+      // coloured separator on the transcript.
+      addColumn('messages', 'mode', 'TEXT DEFAULT NULL');
+      execRaw("UPDATE chats SET chat_mode = NULL WHERE chat_mode = 'write'");
     }
   }
 ];
@@ -1185,14 +1241,22 @@ export function handleDb(op: string, payload: any): any {
       return all('SELECT * FROM projects ORDER BY updated_at DESC');
     case 'createProject': {
       const id = uid();
-      run('INSERT INTO projects (id, name, description, context, format, rating, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?)',
-        [id, payload.name, payload.description || '', payload.context || '', payload.format || 'novel', payload.rating || 'teen', now, now]);
+      // Accept the row-shaped snake_case names used by the studio and the UI,
+      // plus the older camelCase create payloads. Update already accepted the
+      // snake_case names, so create ignoring them silently dropped targets.
+      const targetChapters = payload.targetChapters ?? payload.target_chapters;
+      const targetWords = payload.targetWords ?? payload.target_words;
+      run('INSERT INTO projects (id, name, description, context, format, rating, genre, target_chapters, target_words, cover, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)',
+        [id, payload.name, payload.description || '', payload.context || '', payload.format || 'novel', payload.rating || 'teen', payload.genre || '', Math.max(0, Math.round(Number(targetChapters) || 0)), Math.max(0, Math.round(Number(targetWords) || 0)), String(payload.cover || ''), now, now]);
       return get('SELECT * FROM projects WHERE id = ?', [id]);
     }
     case 'updateProject': {
       // Dynamic SET — only touch columns present in the payload (an empty
       // context string must still be able to CLEAR the field).
-      const colMap: Record<string, string> = { name: 'name', description: 'description', context: 'context', format: 'format', rating: 'rating' };
+      const colMap: Record<string, string> = {
+        name: 'name', description: 'description', context: 'context', format: 'format', rating: 'rating',
+        genre: 'genre', target_chapters: 'target_chapters', target_words: 'target_words', cover: 'cover'
+      };
       const sets: string[] = [];
       const vals: any[] = [];
       for (const [k, col] of Object.entries(colMap)) {
@@ -1209,6 +1273,7 @@ export function handleDb(op: string, payload: any): any {
       run('DELETE FROM projects WHERE id=?', [payload.id]);
       run('DELETE FROM story_files WHERE project_id=?', [payload.id]);
       run('DELETE FROM story_plans WHERE project_id=?', [payload.id]);
+      run('DELETE FROM notes WHERE project_id=?', [payload.id]);
       // Messages live on the deleted chats — remove them first or they stay
       // orphaned in the DB forever (they were never cleaned up before).
       run('DELETE FROM message_files WHERE chat_id IN (SELECT id FROM chats WHERE project_id=?)', [payload.id]);
@@ -1249,7 +1314,7 @@ export function handleDb(op: string, payload: any): any {
     case 'createChat': {
       const id = uid();
       const workspace = payload.workspace === 'agent' ? 'agent' : 'chat';
-      run('INSERT INTO chats (id, title, folder_id, project_id, workspace, created_at, updated_at) VALUES (?,?,?,?,?,?,?)', [id, payload.title || 'New chat', payload.folder_id ?? null, payload.project_id ?? null, workspace, now, now]);
+      run('INSERT INTO chats (id, title, folder_id, project_id, workspace, chat_mode, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?)', [id, payload.title || 'New chat', payload.folder_id ?? null, payload.project_id ?? null, workspace, null, now, now]);
       (globalThis as any).__pluginHook?.('chat:new', { chatId: id, title: payload.title || 'New chat' });
       return get('SELECT * FROM chats WHERE id = ?', [id]);
     }
@@ -1272,6 +1337,12 @@ export function handleDb(op: string, payload: any): any {
         ['skills_on', payload.skills_on === undefined
           ? undefined
           : JSON.stringify(Array.isArray(payload.skills_on) ? payload.skills_on : [])],
+        // Category override: null clears it back to the desk defaults.
+        ['tool_categories', payload.tool_categories === undefined
+          ? undefined
+          : (payload.tool_categories === null
+            ? null
+            : JSON.stringify(Array.isArray(payload.tool_categories) ? payload.tool_categories : []))],
         ['chat_mode', payload.chat_mode],
         // Workspace: only the two chat-based sections can own a chat row.
         ['workspace', payload.workspace === undefined ? undefined : (payload.workspace === 'agent' ? 'agent' : 'chat')],
@@ -1296,6 +1367,9 @@ export function handleDb(op: string, payload: any): any {
       return get('SELECT * FROM chats WHERE id = ?', [payload.id]);
     }
     case 'deleteChat':
+      // A note outlives its chat: the plan you kept is still useful after the
+      // conversation is gone, so detach it instead of deleting it.
+      run('UPDATE notes SET chat_id=NULL WHERE chat_id=?', [payload.id]);
       run('DELETE FROM message_files WHERE chat_id=?', [payload.id]);
       run('DELETE FROM messages WHERE chat_id=?', [payload.id]);
       run('DELETE FROM chats WHERE id=?', [payload.id]);
@@ -1384,8 +1458,9 @@ export function handleDb(op: string, payload: any): any {
       try {
         // tokens_in/out ride along when provided (assistant rows from a real
         // generation). NULL for older rows — Usage views treat NULL as unknown.
-        run('INSERT INTO messages (id, chat_id, role, content, thinking, model, tokens_in, tokens_out, tokens_cached, parent_id, tools_json, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)',
-          [id, payload.chatId, payload.role, cleanText(payload.content), payload.thinking == null ? null : cleanText(payload.thinking), payload.model ?? null, payload.tokens_in ?? null, payload.tokens_out ?? null, payload.tokens_cached ?? null, payload.parentId ?? null, sanitizeToolSteps(payload.toolSteps), now]);
+        const mode = ['plan', 'brainstorm', 'write', 'edit'].includes(String(payload.mode)) ? String(payload.mode) : null;
+        run('INSERT INTO messages (id, chat_id, role, content, thinking, model, tokens_in, tokens_out, tokens_cached, parent_id, tools_json, mode, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)',
+          [id, payload.chatId, payload.role, cleanText(payload.content), payload.thinking == null ? null : cleanText(payload.thinking), payload.model ?? null, payload.tokens_in ?? null, payload.tokens_out ?? null, payload.tokens_cached ?? null, payload.parentId ?? null, sanitizeToolSteps(payload.toolSteps), mode, now]);
         for (const f of files) {
           run('INSERT INTO message_files (id, chat_id, message_id, name, kind, bytes, content, created_at) VALUES (?,?,?,?,?,?,?,?)',
             [f.id, payload.chatId, id, f.name, f.kind, f.bytes, f.content, now]);
@@ -1411,6 +1486,10 @@ export function handleDb(op: string, payload: any): any {
       if (payload.tokens_in !== undefined) { sets.push('tokens_in=?'); vals.push(payload.tokens_in); }
       if (payload.tokens_out !== undefined) { sets.push('tokens_out=?'); vals.push(payload.tokens_out); }
       if (payload.tokens_cached !== undefined) { sets.push('tokens_cached=?'); vals.push(payload.tokens_cached); }
+      if (payload.mode !== undefined) {
+        sets.push('mode=?');
+        vals.push(['plan', 'brainstorm', 'write', 'edit'].includes(String(payload.mode)) ? String(payload.mode) : null);
+      }
       if (!sets.length) return get('SELECT * FROM messages WHERE id = ?', [payload.id]);
       vals.push(payload.id);
       run(`UPDATE messages SET ${sets.join(', ')} WHERE id=?`, vals);
@@ -1456,6 +1535,86 @@ export function handleDb(op: string, payload: any): any {
     }
     case 'deleteMemory':
       run('DELETE FROM memories WHERE id=?', [payload.id]);
+      return true;
+    // ---- planning notes (v1.3.5) ----
+    // A note is the bridge between Chat and the two tool desks: Chat writes it,
+    // Agent/Writing read it. `included` decides whether it rides in the prompt;
+    // `source` marks a note the user edited by hand, so Chat's auto-save stops
+    // overwriting their wording.
+    case 'listNotes': {
+      const projectId = payload.projectId ? String(payload.projectId) : '';
+      const chatId = payload.chatId ? String(payload.chatId) : '';
+      const kind = payload.kind === 'brainstorm' || payload.kind === 'plan' ? String(payload.kind) : '';
+      const where: string[] = [];
+      const params: any[] = [];
+      // A chat's notes are the ones it wrote: the Notes view filters by link,
+      // and the Chat header counts exactly that list (v1.3.5).
+      if (chatId) { where.push('chat_id = ?'); params.push(chatId); }
+      if (projectId) { where.push('(project_id = ? OR project_id IS NULL)'); params.push(projectId); }
+      else if (!chatId && payload.globalOnly) where.push('project_id IS NULL');
+      if (kind) { where.push('kind = ?'); params.push(kind); }
+      if (payload.includedOnly) where.push('included = 1');
+      const sql = 'SELECT * FROM notes' + (where.length ? ' WHERE ' + where.join(' AND ') : '')
+        + ' ORDER BY updated_at DESC, created_at DESC';
+      return all(sql, params);
+    }
+    case 'createNote': {
+      const id = uid();
+      const kind = payload.kind === 'brainstorm' ? 'brainstorm' : 'plan';
+      const title = cleanText(payload.title).slice(0, 200) || 'Untitled note';
+      const content = cleanText(payload.content).slice(0, 500_000);
+      run('INSERT INTO notes (id, project_id, chat_id, kind, title, content, source, included, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)',
+        [id, payload.projectId || null, payload.chatId || null, kind, title, content, 'manual', payload.included === false ? 0 : 1, now, now]);
+      return get('SELECT * FROM notes WHERE id = ?', [id]);
+    }
+    case 'updateNote': {
+      const row = get('SELECT * FROM notes WHERE id=?', [payload.id]);
+      if (!row) throw new Error('Note not found.');
+      const kind = payload.kind === 'brainstorm' || payload.kind === 'plan' ? String(payload.kind) : row.kind;
+      const title = payload.title !== undefined ? (cleanText(payload.title).slice(0, 200) || 'Untitled note') : row.title;
+      const content = payload.content !== undefined ? cleanText(payload.content).slice(0, 500_000) : row.content;
+      const included = payload.included === undefined ? (Number(row.included) === 1 ? 1 : 0) : (payload.included ? 1 : 0);
+      // An edit in the Notes view is the user's own text: it becomes manual, so
+      // Chat's running note never writes over it on the next reply. Toggling
+      // only `included` is not an edit and keeps the current source.
+      const edited = payload.title !== undefined || payload.content !== undefined || payload.kind !== undefined;
+      const source = payload.source === 'chat' ? 'chat' : edited ? 'manual' : row.source;
+      run('UPDATE notes SET kind=?, title=?, content=?, included=?, source=?, updated_at=? WHERE id=?',
+        [kind, title, content, included, source, now, payload.id]);
+      return get('SELECT * FROM notes WHERE id = ?', [payload.id]);
+    }
+    case 'upsertNote': {
+      const chatId = payload.chatId ? String(payload.chatId) : null;
+      const kind = payload.kind === 'brainstorm' ? 'brainstorm' : 'plan';
+      const existing = payload.id
+        ? get('SELECT * FROM notes WHERE id=?', [String(payload.id)])
+        : chatId
+          ? get('SELECT * FROM notes WHERE chat_id=? AND kind=? ORDER BY updated_at DESC LIMIT 1', [chatId, kind])
+          : null;
+      if (existing) {
+        // Auto-capture never overwrites a note the user edited by hand.
+        if (payload.onlyIfChatSource && existing.source !== 'chat') return existing;
+        const title = payload.title !== undefined ? (cleanText(payload.title).slice(0, 200) || 'Untitled note') : existing.title;
+        const content = payload.content !== undefined ? cleanText(payload.content).slice(0, 500_000) : existing.content;
+        const included = payload.included === undefined ? (Number(existing.included) === 1 ? 1 : 0) : (payload.included ? 1 : 0);
+        const source = payload.source === 'manual' || payload.source === 'chat' || payload.source === 'agent'
+          ? String(payload.source) : existing.source;
+        const projectId = payload.projectId !== undefined ? (payload.projectId || null) : existing.project_id;
+        run('UPDATE notes SET project_id=?, title=?, content=?, included=?, source=?, updated_at=? WHERE id=?',
+          [projectId, title, content, included, source, now, existing.id]);
+        return get('SELECT * FROM notes WHERE id = ?', [existing.id]);
+      }
+      const id = uid();
+      const title = cleanText(payload.title).slice(0, 200) || 'Untitled note';
+      const content = cleanText(payload.content).slice(0, 500_000);
+      run('INSERT INTO notes (id, project_id, chat_id, kind, title, content, source, included, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)',
+        [id, payload.projectId || null, chatId, kind, title, content,
+          payload.source === 'manual' || payload.source === 'agent' ? String(payload.source) : 'chat',
+          payload.included === false ? 0 : 1, now, now]);
+      return get('SELECT * FROM notes WHERE id = ?', [id]);
+    }
+    case 'deleteNote':
+      run('DELETE FROM notes WHERE id=?', [payload.id]);
       return true;
     // story entities
     case 'listStory':
@@ -2175,7 +2334,7 @@ export function handleDb(op: string, payload: any): any {
         // discoverable Time Machine copy first; if it cannot be written, abort
         // instead of deleting the only copy of the user's work.
         writeSnapshotFile(path.dirname(dbFile), path.basename(dbFile), db.export(), 'pre-reset');
-        db.exec('DELETE FROM settings; DELETE FROM projects; DELETE FROM folders; DELETE FROM chats; DELETE FROM messages; DELETE FROM message_files; DELETE FROM memories; DELETE FROM story; DELETE FROM chapters; DELETE FROM providers; DELETE FROM plugins; DELETE FROM skills; DELETE FROM automations; DELETE FROM mcp_servers; DELETE FROM scenes; DELETE FROM flow_beats; DELETE FROM prompts; DELETE FROM chapter_versions; DELETE FROM prompt_styles; DELETE FROM story_files; DELETE FROM story_plans; DELETE FROM text_dump;');
+        db.exec('DELETE FROM settings; DELETE FROM projects; DELETE FROM folders; DELETE FROM chats; DELETE FROM messages; DELETE FROM message_files; DELETE FROM memories; DELETE FROM story; DELETE FROM chapters; DELETE FROM providers; DELETE FROM plugins; DELETE FROM skills; DELETE FROM automations; DELETE FROM mcp_servers; DELETE FROM scenes; DELETE FROM flow_beats; DELETE FROM prompts; DELETE FROM chapter_versions; DELETE FROM prompt_styles; DELETE FROM story_files; DELETE FROM story_plans; DELETE FROM notes; DELETE FROM text_dump;');
         // Builtin styles and skills are permanent furniture — re-seed
         // immediately so the user never sees an empty picker until the next
         // app start. Both stay DISABLED-free by shipping enabled for skills
@@ -2223,6 +2382,8 @@ export function handleDb(op: string, payload: any): any {
       run('DELETE FROM story_files WHERE project_id NOT IN (SELECT id FROM projects)');
       run('DELETE FROM story_files WHERE story_id IS NOT NULL AND story_id NOT IN (SELECT id FROM story)');
       run('DELETE FROM story_plans WHERE project_id IS NOT NULL AND project_id NOT IN (SELECT id FROM projects)');
+      run('DELETE FROM notes WHERE project_id IS NOT NULL AND project_id NOT IN (SELECT id FROM projects)');
+      run('UPDATE notes SET chat_id=NULL WHERE chat_id IS NOT NULL AND chat_id NOT IN (SELECT id FROM chats)');
       // Order matters: drop orphan messages first, then their attachments
       // (a file whose message was just removed must not survive the pass).
       run('DELETE FROM messages WHERE chat_id NOT IN (SELECT id FROM chats)');

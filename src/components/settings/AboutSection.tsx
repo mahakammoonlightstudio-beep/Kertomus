@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { FEEDBACK_EMAIL, STUDIO_NAME, DONATE_LINKS } from '../../store';
+import { STUDIO_NAME } from '../../store';
 import { useT } from '../../i18nReact';
 import { Icon } from '../Icons';
 import type { AppInfo } from '../../types';
@@ -17,19 +17,10 @@ import type { AppInfo } from '../../types';
 export function AboutSection() {
   const t = useT();
   const [info, setInfo] = useState<AppInfo | null>(null);
-  const [copied, setCopied] = useState(false);
 
   useEffect(() => {
     window.inkwell.appInfo().then(setInfo).catch(() => {});
   }, []);
-
-  async function copyEmail() {
-    try {
-      await navigator.clipboard?.writeText(FEEDBACK_EMAIL);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 1600);
-    } catch { /* clipboard unavailable — the mailto link still works */ }
-  }
 
   return (
     <div className="about-settings">
@@ -68,32 +59,13 @@ export function AboutSection() {
         </div>
       </div>
 
-      <div className="card" id="set-feedback-email">
-        <h3 style={{ marginTop: 0 }}>{t('about.feedback')}</h3>
-        <div className="hint" style={{ marginBottom: 8 }}>{t('about.feedbackHint')}</div>
-        <div className="about-actions">
-          <a className="mailto" href={`mailto:${FEEDBACK_EMAIL}`} onClick={(e) => { e.preventDefault(); window.inkwell.openExternal(`mailto:${FEEDBACK_EMAIL}`); }}>
-            <Icon name="send" size={13} /> <span>{FEEDBACK_EMAIL}</span>
-          </a>
-          <button
-            className="small ghost"
-            onClick={copyEmail}
-            title={t('about.copyEmail')}
-            aria-label={t('about.copyEmail')}
-          >
-            <Icon name={copied ? 'check' : 'copy'} size={13} /> {copied ? t('chat.copied') : t('about.copyEmail')}
-          </button>
-        </div>
-      </div>
-
       <div className="card">
-        <h3 style={{ marginTop: 0 }}>{t('about.donate')}</h3>
-        <div className="about-actions">
-          {DONATE_LINKS.map((d, i) => (
-            <button key={d.id} className={i === 0 ? 'primary' : ''} onClick={() => window.inkwell.openExternal(d.url)}>
-              <Icon name={d.id === 'saweria' ? 'heart' : 'donate'} size={14} /> {d.name}
-            </button>
-          ))}
+        <h3 style={{ marginTop: 0 }}>{STUDIO_NAME}</h3>
+        <div className="hint">{t('about.localFirst')}</div>
+        <div className="about-made">
+          <span>{t('about.made')}</span>
+          <span>·</span>
+          <span>MIT</span>
         </div>
       </div>
     </div>

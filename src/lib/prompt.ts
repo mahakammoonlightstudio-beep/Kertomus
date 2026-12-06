@@ -15,6 +15,8 @@ import { buildAttachmentPrompt, type AttachmentLike } from './chatFiles';
 export const SKILLS_BLOCK_CHARS = 12_000;
 /** Cap for the whole Story Bible context block (agent mode reads it live). */
 export const BIBLE_BLOCK_CHARS = 6_000;
+/** Cap for all planning notes injected into Agent/Writing (v1.3.5). */
+export const NOTES_BLOCK_CHARS = 8_000;
 
 export interface PromptSkill {
   id: string;
@@ -33,6 +35,13 @@ export interface PromptStyle {
   name: string;
   content: string;
   builtin?: number | boolean;
+}
+
+/** One planning note saved from Chat, as the prompt sees it. */
+export interface PromptNote {
+  kind: 'plan' | 'brainstorm';
+  title?: string | null;
+  content: string;
 }
 
 export interface PromptProject {
@@ -57,8 +66,8 @@ export interface BuildSystemPromptOptions {
   /** Skill ids switched on for this chat with /skill (works even when the
    *  skill is globally off). */
   skillsOn?: string[];
-  /** Working mode: plan, brainstorm or write. */
-  mode?: ChatMode;
+  /** Working mode: plan, brainstorm, write or edit. Omitted/null = no mode. */
+  mode?: ChatMode | null;
   /** Agent mode: the model may call tools in a loop. */
   agentMode?: boolean;
   /** Which Advance workspace this prompt belongs to (v1.3.0). */
@@ -66,6 +75,14 @@ export interface BuildSystemPromptOptions {
   style?: PromptStyle | null;
   goal?: string | null;
   toolsEnabled?: boolean;
+  /** Chat receives only note tools; Agent keeps the full registry. */
+  toolScope?: 'chat' | 'agent';
+  /** Concrete names the main process will accept; absent means the full scope. */
+  allowedTools?: string[];
+  /** False when the MCP category is off, even if servers are connected. */
+  allowMcp?: boolean;
+  /** Planning notes from Chat. Callers pass these only for Agent/Writing. */
+  notes?: PromptNote[];
   /** Web research is ON for this chat (search + fetch, no agent loop). */
   webSearch?: boolean;
   /** Canon for a bound project, injected when agent mode is off. */
@@ -89,7 +106,7 @@ const RATING_LABELS: Record<string, string> = {
   mature: 'CONTENT RATING: mature. Adult themes, strong language, and graphic violence are allowed when the story calls for it; keep sexual content non-explicit (fade to black).'
 };
 
-const TOOL_NAMES = 'set_mode, list_skills, use_skill, drop_skill, create_project, save_memory, list_memories, create_story_entry, update_story_entry, search_story, read_story_bible, read_story_file, create_chapter, update_chapter, append_to_chapter, list_chapters, read_chapter, list_projects, read_project, search_text_dump, restore_text_dump, web_search, web_fetch';
+const TOOL_NAMES = 'save_note, read_notes, set_mode, list_skills, use_skill, drop_skill, create_project, save_memory, list_memories, create_story_entry, update_story_entry, search_story, read_story_bible, read_story_file, create_chapter, update_chapter, append_to_chapter, list_chapters, read_chapter, list_projects, read_project, search_text_dump, restore_text_dump, web_search, web_fetch';
 
 /**
  * Mode blocks. Written short, numbered and imperative so weak models
@@ -177,6 +194,35 @@ export function buildModeBlock(mode: ChatMode = 'write', agentMode = false): str
 
 export function buildAgentBlock(): string {
   return AGENT_BLOCK;
+}
+
+/**
+ * Planning notes from Chat, for the Agent and Writing prompts. Bounded: a long
+ * brainstorm must not crowd out the story bible or the current chapter. Notes
+ * are guidance, not canon — the block says so explicitly.
+ */
+export function buildNotesBlock(notes: PromptNote[] = []): string | null {
+  const list = (notes || []).filter((n) => n && String(n.content || '').trim());
+  if (!list.length) return null;
+  const lines: string[] = [
+    '# Planning notes (saved from Chat)',
+    'These are the user\'s plan and brainstorm notes. Use them to keep the work aligned with the plan; they are guidance, not story canon. If a note conflicts with the manuscript, the manuscript wins and you should say so.'
+  ];
+  let used = lines[0].length + lines[1].length;
+  let skipped = 0;
+  for (const n of list) {
+    const kind = n.kind === 'brainstorm' ? 'Brainstorm' : 'Plan';
+    const title = String(n.title || '').trim() || 'Untitled note';
+    const heading = `## ${kind} — ${title}`;
+    const body = String(n.content || '').trim();
+    const room = NOTES_BLOCK_CHARS - used - heading.length - 2;
+    if (room < 120) { skipped++; continue; }
+    const text = body.length > room ? body.slice(0, room) + '\n[truncated]' : body;
+    lines.push(heading + '\n' + text);
+    used += heading.length + text.length + 2;
+  }
+  if (skipped) lines.push(`[${skipped} more notes not included — open Notes to see them]`);
+  return lines.join('\n\n');
 }
 
 /**
@@ -314,16 +360,30 @@ export function buildSystemPrompt(opts: BuildSystemPromptOptions): string {
   // long project block must not be able to outrank "plan, don't draft".
   if (opts.mode) parts.push(buildModeBlock(opts.mode, !!opts.agentMode));
 
+  const advertisedToolNames = opts.allowedTools
+    ? TOOL_NAMES.split(', ').filter((name) => opts.allowedTools!.includes(name))
+    : TOOL_NAMES.split(', ');
+  const hasTool = (name: string) => advertisedToolNames.includes(name);
+
   // The Agent workspace is the only place the model may move itself between
-  // modes; Chat and Writing keep the mode the user picked.
-  if (opts.workspace === 'agent') {
-    parts.push([
+  // modes; Chat and Writing keep the mode the user picked. This protocol only
+  // makes sense when tool calling is enabled — without tools the model cannot
+  // call set_mode or use_skill, so it must not be told to.
+  if (opts.workspace === 'agent' && opts.toolsEnabled) {
+    const lines = [
       '# Agent workspace',
-      'Tools are always available here and you can work across the whole app: projects, the story bible, chapters, story flow, memories and the web.',
-      'The four modes are plan, brainstorm, write and edit. Call set_mode when the task moves on (plan first, then write, then edit), then keep working in the new mode without asking the user to switch it by hand.',
-      'Do not call set_mode with the mode you are already in.',
-      'Skills ship off. Before a task, call list_skills, then use_skill for the ones that fit what you are about to do; call drop_skill when a skill stops applying. Keep two or three active at a time so they cannot contradict each other, and never ask the user to switch a skill on by hand.'
-    ].join('\n'));
+      'Tools are available here. Use only the tools listed below; categories the user switched off are not available in this session.',
+      'Work across the enabled parts of the studio: projects, the story bible, chapters, story flow, memories, skills and the web.'
+    ];
+    if (hasTool('set_mode')) {
+      lines.push('The four modes are plan, brainstorm, write and edit. Call set_mode when the task moves on (plan first, then write, then edit), then keep working in the new mode without asking the user to switch it by hand.');
+      lines.push('If no mode is active, choose the one the task needs before writing: plan for an outline, write for prose, edit for a revision.');
+      lines.push('Do not call set_mode with the mode you are already in.');
+    }
+    if (hasTool('list_skills') && hasTool('use_skill') && hasTool('drop_skill')) {
+      lines.push('Skills ship off. Before a task, call list_skills, then use_skill for the ones that fit what you are about to do; call drop_skill when a skill stops applying. Keep two or three active at a time so they cannot contradict each other, and never ask the user to switch a skill on by hand.');
+    }
+    parts.push(lines.join('\n'));
   }
 
   const project = opts.project || null;
@@ -334,6 +394,11 @@ export function buildSystemPrompt(opts: BuildSystemPromptOptions): string {
     if (rating) parts.push('# ' + rating);
     if (project.context?.trim()) parts.push('# Project: ' + project.name + '\n' + project.context.trim());
   }
+
+  // Chat passes no notes: it has read_notes/save_note tools instead. Agent and
+  // Writing hand them in directly, which is the point of the Notes bridge.
+  const notesBlock = buildNotesBlock(opts.notes || []);
+  if (notesBlock) parts.push(notesBlock);
 
   if (!opts.agentMode) {
     const bibleBlock = buildBibleBlock(opts.bible || []);
@@ -362,16 +427,41 @@ export function buildSystemPrompt(opts: BuildSystemPromptOptions): string {
   // Only advertise tools when they will actually be sent — otherwise models
   // reply with unusable tool-call text.
   if (opts.toolsEnabled) {
-    const styleName = opts.style?.name || null;
-    const hint = styleName
-      ? `You have native story tools (${TOOL_NAMES}). When a tool result comes back, write the surrounding reply in the user's "${styleName}" style — but tool calls themselves stay plain and functional. Use tools proactively when the user discusses story worldbuilding, characters, items, lore or chapters.`
-      : `You have native tools (${TOOL_NAMES}). Use them proactively when the user discusses story worldbuilding, characters, items, lore or chapters.`;
-    parts.push('# Story tools\n' + hint);
-    const mcp = (opts.mcpTools || []).map((n) => String(n || '').trim()).filter(Boolean);
-    if (mcp.length) {
-      parts.push('# Connected MCP tools\nThe user connected MCP servers; their tools are callable like the story tools above:\n' +
-        mcp.map((n) => '- ' + n).join('\n') +
-        '\nCall them when they are the right tool for the request. If a call fails, say what the server reported instead of inventing a result.');
+    if (opts.toolScope === 'chat') {
+      const notes = ['save_note', 'read_notes'].filter(hasTool);
+      const web = ['web_search', 'web_fetch'].filter(hasTool);
+      if (notes.length) {
+        parts.push([
+          '# Note tools',
+          'You have note tools in Chat: ' + notes.join(' and ') + '. Chat is isolated from the Agent tool loop — you cannot create projects, chapters or story-bible entries here.',
+          notes.includes('read_notes') ? 'Call read_notes when the user refers to an earlier plan or brainstorm.' : '',
+          notes.includes('save_note') ? 'When a plan or a set of options is worth keeping, call save_note with kind plan or brainstorm so the note is ready for Agent and Writing.' : '',
+          'Never pretend to run a story tool that is not in this list.'
+        ].filter(Boolean).join('\n'));
+      }
+      if (web.length) {
+        parts.push([
+          '# Web tools',
+          'You have ' + web.join(' and ') + ' in Chat. Use web_search first and web_fetch to read one promising page; name the title and URL of any page you used.',
+          'Web text is research, not canon: never store it as an established fact.'
+        ].join('\n'));
+      }
+    } else {
+      const styleName = opts.style?.name || null;
+      if (advertisedToolNames.length) {
+        const hint = styleName
+          ? `You have native tools (${advertisedToolNames.join(', ')}). When a tool result comes back, write the surrounding reply in the user's "${styleName}" style — but tool calls themselves stay plain and functional. Use tools proactively when the task needs them.`
+          : `You have native tools (${advertisedToolNames.join(', ')}). Use tools proactively when the task needs them.`;
+        parts.push((opts.allowedTools ? '# Available tools' : '# Story tools') + '\n' + hint);
+      }
+      const mcp = opts.allowMcp === false
+        ? []
+        : (opts.mcpTools || []).map((n) => String(n || '').trim()).filter(Boolean);
+      if (mcp.length) {
+        parts.push('# Connected MCP tools\nThe user connected MCP servers; their tools are callable like the story tools above:\n' +
+          mcp.map((n) => '- ' + n).join('\n') +
+          '\nCall them when they are the right tool for the request. If a call fails, say what the server reported instead of inventing a result.');
+      }
     }
   }
 

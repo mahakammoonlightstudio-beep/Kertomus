@@ -1,20 +1,23 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { useData, useSettings, useUi, dbCall } from '../store';
 import { useT } from '../i18nReact';
 import { Icon } from './Icons';
-import { Popover, MenuItem } from './Ui';
+import { Popover, MenuItem, Switch } from './Ui';
+import { ModelPicker } from './ModelPicker';
 import { Provider, SkillCategory, SkillRow, StyleRow, ThinkingSupport } from '../types';
 import {
   PROMPT_LIBRARY, PROMPT_CATEGORIES, applyPromptTemplate, mergePrompts,
   buildPromptBundle, parsePromptImport, notePromptUse, promptUsage,
   LibraryPrompt, PromptCategory
 } from '../promptLibrary';
-import { PromptEditorModal } from './PromptEditorModal';
-import { FilePreviewModal } from './FilePreviewModal';
+// Both dialogs are opened rarely; load them the first time they are needed.
+const PromptEditorModal = lazy(() => import('./PromptEditorModal').then((m) => ({ default: m.PromptEditorModal })));
+const FilePreviewModal = lazy(() => import('./FilePreviewModal').then((m) => ({ default: m.FilePreviewModal })));
 import { MentionCandidate, mentionToken, buildCandidates } from '../mentions';
 import { formatBytes, attachmentBytes } from '../lib/chatFiles';
-import { thinkingSupport } from '../lib/modelCaps';
 import { CHAT_MODES, ChatMode, matchSkills } from '../lib/prompt';
+import { toolCategorySummary, type ToolCategoryId } from '../lib/toolCategories';
+import { ToolCategoryPicker } from './ToolCategoryPicker';
 
 /**
  * The bottom composer:
@@ -29,7 +32,9 @@ export function Composer({
   input, setInput, onSend, streaming, onAbort,
   effModel, effProvider, allModels, onPickModel,
   thinkOn, setThinkOn,  thinkSupport, thinkingUi, thinkBudget, setThinkBudget, maxThinkBudget, onPickThinkLevel, thinkLevelMode,
-  webSearchOn, onToggleWebSearch, mode, onPickMode, modes, agentWorkspace, workspace, skillsOn, onRunSkillCommand,
+  webSearchOn, onToggleWebSearch, toolsOn, onToggleTools, toolCategories, onToggleToolCategory,
+  categoriesOverridden, onResetToolCategories,
+  mode, onPickMode, modes, agentWorkspace, workspace, skillsOn, onRunSkillCommand,
   chatProjectId, onPickProject, onDetachProject,
   goal, setGoal,
   wordCount,
@@ -63,9 +68,18 @@ export function Composer({
   /** Web research for this chat: search + fetch without the agent loop. */
   webSearchOn: boolean;
   onToggleWebSearch: (v: boolean) => void;
+  /** Opt-in tool loop for this desk; Chat and Agent start with it off. */
+  toolsOn: boolean;
+  onToggleTools: (v: boolean) => void;
+  /** Effective category ids for this chat (or this desk before a chat exists). */
+  toolCategories: ToolCategoryId[];
+  onToggleToolCategory: (id: ToolCategoryId) => void;
+  /** True when this chat has an override rather than inheriting desk defaults. */
+  categoriesOverridden?: boolean;
+  onResetToolCategories?: () => void;
   /** Working mode — prompt-level, works with any model, agent mode or not. */
-  mode: ChatMode;
-  onPickMode: (m: ChatMode) => void;
+  mode: ChatMode | null;
+  onPickMode: (m: ChatMode | null) => void;
   /** Which modes this desk offers: Chat = plan + brainstorm, Agent = all four. */
   modes?: ChatMode[];
   /** True in the Agent workspace, where the bar shows an agent status chip. */
@@ -107,8 +121,11 @@ export function Composer({
   const providers = useData((s) => s.providers);
   const userPrompts = useData((s) => s.userPrompts);
   const skills = useData((s) => s.skills);
-  const modelCaps = useSettings((s) => s.modelCaps);
+  const mcpOn = useData((s) => s.mcpServers.filter((m) => Number(m.enabled) === 1).length);
+  const sendOnEnter = useSettings((s) => s.sendOnEnter);
+  const showTokenChips = useSettings((s) => s.showTokenChips);
   const [skillsOpen, setSkillsOpen] = useState(false);
+  const [toolsOpen, setToolsOpen] = useState(false);
   // Skills that actually reach the prompt: enabled in Settings AND not muted
   // for this chat. The popover toggles the per-chat half.
   const offSkills = chatSkillsOff || [];
@@ -168,7 +185,7 @@ export function Composer({
       ? t('think.unverifiedTitle')
       : t('chat.think');
   const [addOpen, setAddOpen] = useState(false);
-  const [modelOpen, setModelOpen] = useState(false);
+  const [modeOpen, setModeOpen] = useState(false);
   const [thinkOpen, setThinkOpen] = useState(false);
   const [styleOpen, setStyleOpen] = useState(false);
   const [projOpen, setProjOpen] = useState(false);
@@ -178,6 +195,13 @@ export function Composer({
   const taRef = useRef<HTMLTextAreaElement | null>(null);
   const activeStyle = styles.find((s) => s.id === activeStyleId) || null;
   const chatProject = projects.find((p) => p.id === chatProjectId) || null;
+  const toolSummary = toolCategorySummary(workspace === 'agent' ? 'agent' : 'chat', toolCategories);
+  const toolSummaryLabels = toolSummary.labels
+    .map((c) => c.id === 'mcp' ? t('toolMenu.mcp').replace('{n}', String(mcpOn)) : t(c.labelKey))
+    .join(' · ');
+  const modeLabel = mode ? t('mode.' + mode) : t('mode.off');
+  const modeIcon = (m: ChatMode | null): 'target' | 'sparkle' | 'quill' | 'pencil' | 'chat' =>
+    m === 'plan' ? 'target' : m === 'brainstorm' ? 'sparkle' : m === 'write' ? 'quill' : m === 'edit' ? 'pencil' : 'chat';
 
   // ---- @-mentions (story bible & chapters) ----
   // Typing "@word" opens a picker; inserting appends a compact token like
@@ -484,15 +508,18 @@ export function Composer({
       )}
 
       {previewFile && (
-        <FilePreviewModal
-          name={previewFile.name}
-          kind={previewFile.kind}
-          bytes={previewFile.bytes}
-          content={previewFile.content}
-          onClose={() => setPreviewFile(null)}
-        />
+        <Suspense fallback={null}>
+          <FilePreviewModal
+            name={previewFile.name}
+            kind={previewFile.kind}
+            bytes={previewFile.bytes}
+            content={previewFile.content}
+            onClose={() => setPreviewFile(null)}
+          />
+        </Suspense>
       )}
       {editorState && (
+        <Suspense fallback={null}>
         <PromptEditorModal
           existing={editorState.mode === 'edit' ? (userPrompts.find((u) => u.id === userRowId(editorState.prompt)) || null) : null}
           seedTemplate={editorState.mode === 'new' ? editorState.seed : undefined}
@@ -509,6 +536,7 @@ export function Composer({
           }}
           onDelete={editorState.mode === 'edit' ? () => deleteUserPrompt(editorState.prompt) : undefined}
         />
+        </Suspense>
       )}
 
       {promptOpen && <div className="prompt-backdrop" onMouseDown={() => setPromptOpen(false)} />}
@@ -714,7 +742,9 @@ export function Composer({
               if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); insertMention(mentionItems[Math.min(mentionIdx, mentionItems.length - 1)]); return; }
               if (e.key === 'Escape') { e.preventDefault(); setMentionQuery(null); return; }
             }
-            if (e.key === 'Enter' && !e.shiftKey && !(e.nativeEvent as any).isComposing) {
+            const wantsSend = e.key === 'Enter' && !(e.nativeEvent as any).isComposing &&
+              (sendOnEnter ? !e.shiftKey : (e.ctrlKey || e.metaKey));
+            if (wantsSend) {
               e.preventDefault();
               // A complete /skill command is executed, not typed into the draft.
               if (promptOpen && skillCmdQuery !== null) {
@@ -780,32 +810,18 @@ export function Composer({
           </div>
 
           <div className="comp-right">
-            <div className="comp-menu-wrap">
-              <button className="model-btn" onClick={() => setModelOpen(!modelOpen)} aria-expanded={modelOpen}
-                title={allModels.length === 0
-                  ? t('composer.noModelsTitle')
-                  : effProvider ? `${effProvider.name} · ${effModel}` : effModel || ''}>
-                {effModel || t('chat.noModel')}
-                <Icon name="chevronDown" size={12} />
-              </button>
-              <Popover open={modelOpen} onClose={() => setModelOpen(false)} align="right" width={340}>
-                {allModels.map((m) => {
-                  const owner = providers.find((p) => p.enabled && (Array.isArray(p.models) ? p.models : []).includes(m));
-                  // Say up front that a model has nothing to show for reasoning,
-                  // so the missing control is never a surprise.
-                  const support = thinkingSupport(m, {
-                    kind: (owner as any)?.kind || 'auto',
-                    record: owner ? modelCaps[`${owner.id}::${m}`] : undefined
-                  });
-                  const desc = [owner?.name, support === 'no' ? t('think.noReasoning') : ''].filter(Boolean).join(' · ');
-                  return (
-                    <MenuItem key={m} label={m} desc={desc} active={m === effModel}
-                      onClick={() => { setModelOpen(false); onPickModel(m); }} />
-                  );
-                })}
-                {allModels.length === 0 && <div className="ui-menu-empty">{t('chat.noProvider')}</div>}
-              </Popover>
-            </div>
+            <ModelPicker
+              providers={providers}
+              value={effModel}
+              onPick={(m) => onPickModel(m)}
+              placeholder={t('chat.noModel')}
+              triggerClassName="model-btn"
+              ariaLabel={t('chat.model')}
+              triggerTitle={allModels.length === 0
+                ? t('composer.noModelsTitle')
+                : effProvider ? `${effProvider.name} · ${effModel}` : effModel || ''}
+              width={390}
+            />
 
             {/* Reply style picker (Claude-style) — edit builtins in Settings → Styles */}
             <div className="comp-menu-wrap">
@@ -840,39 +856,144 @@ export function Composer({
         </div>
 
         <div className="comp-modes">
-          <button className={`web-toggle ${webSearchOn ? 'on' : ''}`} onClick={() => onToggleWebSearch(!webSearchOn)}
-            aria-pressed={webSearchOn} title={t('composer.webHint')}>
+          <div className="comp-menu-wrap tool-menu-wrap">
+            <button
+              className={`web-toggle tool-toggle ${toolsOn ? 'on' : ''}`}
+              onClick={() => setToolsOpen(!toolsOpen)}
+              aria-expanded={toolsOpen}
+              aria-haspopup="dialog"
+              title={t('toolMenu.hint')}
+            >
+              <Icon name="tools" size={13} /> {t('toolMenu.label')}
+              <span className="wb-state">{toolsOn ? t('composer.on') : t('composer.off')}</span>
+              <Icon name="chevronDown" size={11} />
+            </button>
+            <Popover open={toolsOpen} onClose={() => setToolsOpen(false)} width={340}>
+              <div className="tool-menu" role="dialog" aria-label={t('toolMenu.title')}>
+                <div className="tool-menu-head">
+                  <span className="tool-menu-icon"><Icon name="tools" size={16} /></span>
+                  <div className="tool-menu-copy">
+                    <b>{t('toolMenu.title')}</b>
+                    <span>{workspace === 'agent' ? t('toolMenu.subAgent') : t('toolMenu.subChat')}</span>
+                  </div>
+                  <Switch checked={toolsOn} onChange={onToggleTools} label={t('toolMenu.title')} />
+                </div>
+                <div className={`tool-menu-state ${toolsOn ? 'on' : 'off'}`}>
+                  <span className="tms-dot" aria-hidden="true" />
+                  <span>
+                    {toolsOn
+                      ? (toolCategories.length === 0
+                        ? t('toolMenu.noneHint')
+                        : workspace === 'agent' ? t('toolMenu.onHintAgent') : t('toolMenu.onHintChat'))
+                      : t('toolMenu.offHint')}
+                  </span>
+                </div>
+                <div className="tool-menu-summary" aria-live="polite">
+                  <span className="tms-summary-count">
+                    {toolSummary.on > 0
+                      ? t('toolMenu.summary')
+                        .replace('{on}', String(toolSummary.on))
+                        .replace('{total}', String(toolSummary.total))
+                      : t('toolMenu.summaryNone')}
+                  </span>
+                  {toolSummaryLabels && <span className="tms-summary-list">{toolSummaryLabels}</span>}
+                </div>
+                <div className="tool-menu-cat-head">
+                  <span className="tool-menu-caption">{t('toolMenu.categoriesForChat')}</span>
+                  {categoriesOverridden && onResetToolCategories && (
+                    <button type="button" className="tool-menu-reset" onClick={onResetToolCategories}>
+                      {t('toolMenu.useDefaults')}
+                    </button>
+                  )}
+                </div>
+                <ToolCategoryPicker
+                  desk={workspace === 'agent' ? 'agent' : 'chat'}
+                  selected={toolCategories}
+                  onToggle={onToggleToolCategory}
+                  mcpCount={mcpOn}
+                  className="tool-menu-cats"
+                  ariaLabel={t('toolMenu.categoriesForChat')}
+                />
+                <div className="tool-menu-foot">
+                  <Icon name="bolt" size={11} /> {t('toolMenu.local')}
+                </div>
+              </div>
+            </Popover>
+          </div>
+
+          <button className={`web-toggle ${webSearchOn ? 'on' : ''} ${!toolsOn ? 'needs-tools' : ''}`} onClick={() => onToggleWebSearch(!webSearchOn)}
+            aria-pressed={webSearchOn} title={!toolsOn ? t('toolMenu.webNeedsTools') : t('composer.webHint')}>
             <Icon name="search" size={13} /> {t('composer.web')}
             <span className="wb-state">{webSearchOn ? t('composer.on') : t('composer.off')}</span>
           </button>
 
-          {/* Working modes: one framed control, each mode with its own colour. */}
-          <div className="mode-box">
-          <div
-            className={`mode-seg mode-${mode}`}
-            role="group"
-            aria-label={t('mode.label')}
-            style={{ ['--mi' as any]: String(Math.max(0, modeList.indexOf(mode))), ['--mn' as any]: String(modeList.length) }}
-          >
-            <span className="mode-thumb" aria-hidden="true" />
-            {modeList.map((m) => (
-              <button key={m} className={`mode-btn mode-${m} ${mode === m ? 'on' : ''}`}
-                aria-pressed={mode === m} onClick={() => onPickMode(m)} title={t('mode.' + m + 'Hint')}>
-                <Icon name={m === 'plan' ? 'target' : m === 'brainstorm' ? 'sparkle' : m === 'edit' ? 'pencil' : 'quill'} size={13} />
-                {t('mode.' + m)}
-              </button>
-            ))}
+          {/* Working modes: one menu, off by default, exactly like Tools. */}
+          <div className="comp-menu-wrap mode-menu-wrap">
+            <button
+              className={`mode-trigger ${mode ? 'on mode-' + mode : 'off'}`}
+              onClick={() => setModeOpen(!modeOpen)}
+              aria-expanded={modeOpen}
+              aria-haspopup="dialog"
+              title={t('mode.menuHint')}
+            >
+              <span className={`mode-trigger-dot mode-${mode || 'off'}`}>
+                <Icon name={modeIcon(mode)} size={12} />
+              </span>
+              <span className="mode-trigger-copy">
+                <small>{t('mode.label')}</small>
+                <b>{modeLabel}</b>
+              </span>
+              <Icon name="chevronDown" size={11} />
+            </button>
+            <Popover open={modeOpen} onClose={() => setModeOpen(false)} width={310}>
+              <div className="mode-menu" role="dialog" aria-label={t('mode.menu')}>
+                <div className="mode-menu-head">
+                  <span className="tool-menu-icon"><Icon name="quill" size={16} /></span>
+                  <div className="tool-menu-copy">
+                    <b>{t('mode.menu')}</b>
+                    <span>{t('mode.menuHint')}</span>
+                  </div>
+                </div>
+                <div className="mode-menu-list">
+                  <button
+                    type="button"
+                    data-mode="none"
+                    className={`mode-option mode-off ${mode === null ? 'active' : ''}`}
+                    aria-pressed={mode === null}
+                    onClick={() => { onPickMode(null); setModeOpen(false); }}
+                  >
+                    <span className="mode-option-icon"><Icon name="chat" size={14} /></span>
+                    <span className="mode-option-copy">
+                      <b>{t('mode.off')}</b>
+                      <small>{t('mode.offHint')}</small>
+                    </span>
+                    {mode === null && <Icon name="check" size={14} />}
+                  </button>
+                  {modeList.map((m) => (
+                    <button
+                      key={m}
+                      type="button"
+                      data-mode={m}
+                      className={`mode-option mode-${m} ${mode === m ? 'active' : ''}`}
+                      aria-pressed={mode === m}
+                      onClick={() => { onPickMode(m); setModeOpen(false); }}
+                    >
+                      <span className="mode-option-icon"><Icon name={modeIcon(m)} size={14} /></span>
+                      <span className="mode-option-copy">
+                        <b>{t('mode.' + m)}</b>
+                        <small>{t('mode.' + m + 'Hint')}</small>
+                      </span>
+                      {mode === m && <Icon name="check" size={14} />}
+                    </button>
+                  ))}
+                </div>
+                <div className="mode-menu-foot">
+                  <Icon name={agentWorkspace ? 'tools' : 'user'} size={11} />
+                  {agentWorkspace ? t('mode.agentAuto') : t('mode.chatManual')}
+                </div>
+              </div>
+            </Popover>
           </div>
-          </div>
-
-          {agentWorkspace && (
-            /* The agent moves itself between modes: this chip is the visible
-               "mode switched" status, like the thinking / web-search chips. */
-            <span key={mode} className="agent-chip" title={t('mode.hintAgent')}>
-              <Icon name="tools" size={12} /> {t('advance.agent')}
-              <b>{t('mode.' + mode)}</b>
-            </span>
-          )}
 
           {thinkingControl}
 
@@ -912,15 +1033,21 @@ export function Composer({
       </div>
 
       <div className="comp-hints">
-        <span className="composer-mode-hint">{agentWorkspace ? t('mode.hintAgent') : t('mode.hintChat')}</span>
+        <span className="composer-mode-hint">
+          {agentWorkspace
+            ? (toolsOn ? t('mode.hintAgent') : t('mode.hintAgentNoTools'))
+            : t('mode.hintChat')}
+        </span>
         <span className="spacer" />
-        {draftTokens > 0 && (
+        {showTokenChips && draftTokens > 0 && (
           <span className="composer-words">
             {t('composer.tokens').replace('{n}', draftTokens.toLocaleString())}
             {wordCount > 0 ? ` · ${t('chat.words').replace('{n}', wordCount.toLocaleString())}` : ''}
           </span>
         )}
-        <span><kbd>Enter</kbd> {t('composer.send')} · <kbd>Shift+Enter</kbd> {t('composer.newline')}</span>
+        {sendOnEnter
+          ? <span><kbd>Enter</kbd> {t('composer.send')} · <kbd>Shift+Enter</kbd> {t('composer.newline')}</span>
+          : <span><kbd>Ctrl+Enter</kbd> {t('composer.send')} · <kbd>Enter</kbd> {t('composer.newline')}</span>}
       </div>
       <div className="composer-disclaimer" role="note">
         <Icon name="bolt" size={11} /> {t('composer.disclaimer')}

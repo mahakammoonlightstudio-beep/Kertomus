@@ -59,11 +59,16 @@ export function describeToolStep(name: string, result: string): ToolStep {
     if (!detail && json.project?.name) detail = String(json.project.name);
     if (kind === 'mode' && json.mode) detail = String(json.mode);
     if (kind === 'web') {
-      // A search step is best described by what it looked for, a fetch by
-      // the page it read.
-      if (Array.isArray(json.results)) detail = String(json.results.length) + (json.results.length === 1 ? ' result' : ' results');
-      else if (json.query) detail = String(json.query);
-      else if (json.title || json.url) detail = String(json.title || json.url);
+      // A search step reads best as its query (with the result count as a
+      // quiet suffix); a fetch reads best as the page title or URL.
+      if (json.query) {
+        const n = Array.isArray(json.results) ? json.results.length : 0;
+        detail = String(json.query) + (n ? ` · ${n} ${n === 1 ? 'result' : 'results'}` : '');
+      } else if (Array.isArray(json.results)) {
+        detail = String(json.results.length) + (json.results.length === 1 ? ' result' : ' results');
+      } else if (json.title || json.url) {
+        detail = String(json.title || json.url);
+      }
     }
   }
   // A failure's own message is the most useful thing to show.

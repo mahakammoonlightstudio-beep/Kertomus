@@ -1,14 +1,18 @@
-import { useEffect, useMemo, useState } from 'react';
-import { useData, useUi, dbCall, createProjectUi } from '../store';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useData, useUi, dbCall, createProjectUi, openPromptInAgent } from '../store';
 import { StoryEntry, StoryFile, StoryKind } from '../types';
 import { useT } from '../i18nReact';
 import { STORY_TEMPLATES, renderTemplate } from '../storyTemplates';
 import { Icon, IconName } from './Icons';
 import { confirmDialog } from './TextPrompt';
 import { Modal } from './Ui';
-import { ParsedEntry, formatBytes, guessKindFromName, parseStoryFiles } from '../lib/storyImport';
+import { formatBytes, guessKindFromName, type ParsedEntry } from '../lib/storyImport';
 import { toStoryArray } from '../lib/storyData';
 import { ProjectPickerBar } from './ProjectPickerBar';
+import { FilePreviewModal } from './FilePreviewModal';
+import { StoryImportModal } from './StoryImportModal';
+import { EmptyState } from './EmptyState';
+import { useMarkdown, hardenLinks } from '../markdown';
 
 const KINDS: StoryKind[] = ['world', 'location', 'character', 'item', 'lore'];
 const KIND_ICON: Record<StoryKind, IconName> = { world: 'globe', location: 'pin', character: 'person', item: 'sword', lore: 'scroll' };
@@ -52,13 +56,15 @@ export function StoryBibleView() {
 
   // ---- v1.2: attached reference files ----
   const [files, setFiles] = useState<StoryFile[]>([]);
-  const [preview, setPreview] = useState<{ name: string; content: string } | null>(null);
+  const [preview, setPreview] = useState<{ name: string; content: string; bytes: number } | null>(null);
+  // Bible entries are Markdown too. Write/Preview keeps the source editable
+  // while letting a stat block or a character sheet read like a document.
+  const [contentMode, setContentMode] = useState<'write' | 'preview'>('write');
+  const mdRef = useRef<HTMLDivElement | null>(null);
   const [fileDragOver, setFileDragOver] = useState(false);
   const [attaching, setAttaching] = useState(false);
   // ---- v1.2: bulk import ----
   const [importFiles, setImportFiles] = useState<{ name: string; content: string }[] | null>(null);
-  const [importKind, setImportKind] = useState<StoryKind>('lore');
-  const [importing, setImporting] = useState(false);
 
   const scoped = useMemo(
     () => story.filter((e) => !activeProjectId || e.project_id === activeProjectId),
@@ -116,6 +122,11 @@ export function StoryBibleView() {
   const progressPct = scoped.length ? Math.round((filledEntries / scoped.length) * 100) : 0;
   const selected = story.find((e) => e.id === selectedId) || null;
   const entryFiles = selectedId ? (filesByEntry.get(selectedId) || []) : [];
+  const entryHtml = useMarkdown(draft?.content || '');
+
+  useEffect(() => {
+    if (contentMode === 'preview' && mdRef.current) hardenLinks(mdRef.current);
+  }, [entryHtml, contentMode, selectedId]);
 
   useEffect(() => {
     if (selected) {
@@ -126,6 +137,7 @@ export function StoryBibleView() {
         links: toStoryArray(selected.links)
       });
       setDirty(false);
+      setContentMode('write');
     } else {
       setDraft(null);
       setDirty(false);
@@ -189,9 +201,10 @@ export function StoryBibleView() {
   function askAi() {
     if (!selected || !draft) return;
     const attached = entryFiles.length ? `\n\nAttached reference files: ${entryFiles.map((f) => f.name).join(', ')} (use read_story_file to read them).` : '';
-    (window as any).__inkwellPendingPrompt = `Here is my story entry "${draft.title}" (${selected.kind}):\n\n${draft.content}${attached}\n\nPlease review it, then use your story tools to improve or expand the entry if you find gaps.`;
-    useData.getState().navigate('chat');
-    window.dispatchEvent(new CustomEvent('inkwell:pending-prompt'));
+    const prompt = `Here is my story entry "${draft.title}" (${selected.kind}):\n\n${draft.content}${attached}\n\nPlease review it, then use your story tools to improve or expand the entry if you find gaps.`;
+    // Story tools live in Agent, not Chat: send the request there so the model
+    // can actually read the entry it was asked about.
+    void openPromptInAgent(prompt);
   }
 
   // ---------------------------------------------------------- attachments --
@@ -261,7 +274,7 @@ export function StoryBibleView() {
   async function openPreview(file: StoryFile) {
     try {
       const row = await dbCall<{ name: string; content: string }>('getStoryFile', { id: file.id });
-      setPreview({ name: row.name, content: row.content });
+      setPreview({ name: row.name, content: row.content, bytes: file.bytes });
     } catch (e: any) {
       ui.toast(e?.message || 'Could not read the file', 'error');
     }
@@ -280,35 +293,24 @@ export function StoryBibleView() {
     if (!paths.length) return;
     const rows = await window.inkwell.readFiles(paths, 2_000_000);
     if (!rows.length) { ui.toast(t('story.attachTooBig'), 'error'); return; }
-    const hinted = rows.map((r) => guessKindFromName(r.name)).find(Boolean);
-    setImportKind(hinted || kind);
     setImportFiles(rows);
   }
 
-  const importPreview = useMemo(() => {
-    if (!importFiles) return { entries: [] as ParsedEntry[], warnings: [] as string[] };
-    return parseStoryFiles(importFiles, importKind);
-  }, [importFiles, importKind]);
+  const importDefaultKind: StoryKind =
+    (importFiles?.map((f) => guessKindFromName(f.name)).find(Boolean) as StoryKind | undefined) || kind;
 
-  const existingTitles = useMemo(() => new Set(scoped.map((e) => e.title.trim().toLowerCase())), [scoped]);
-  const freshEntries = importPreview.entries.filter((e) => !existingTitles.has(e.title.trim().toLowerCase()));
-  const skippedExisting = importPreview.entries.length - freshEntries.length;
-
-  async function runImport() {
-    if (!freshEntries.length) return;
-    setImporting(true);
+  async function runImport(entries: ParsedEntry[]): Promise<boolean> {
     try {
       const projectId = await ensureProject();
-      const res = await dbCall<{ imported: number }>('importStoryEntries', { projectId, entries: freshEntries });
+      const res = await dbCall<{ imported: number }>('importStoryEntries', { projectId, entries });
       await useData.getState().reloadStory();
       await refreshFiles();
-      ui.toast(t('story.importDone').replace('{n}', String(res?.imported ?? freshEntries.length)), 'ok');
-      setImportFiles(null);
+      ui.toast(t('story.importDone').replace('{n}', String(res?.imported ?? entries.length)), 'ok');
       setQuery('');
+      return true;
     } catch (e: any) {
       ui.toast(e?.message || t('story.importFailed'), 'error');
-    } finally {
-      setImporting(false);
+      return false;
     }
   }
 
@@ -367,7 +369,14 @@ export function StoryBibleView() {
               </span>
             </div>
           </div>
-          {list.length === 0 && <div className="empty-state" style={{ padding: 20 }}><span>{q ? t('story.searchEmpty') : t('story.nothing')}</span></div>}
+          {list.length === 0 && (
+            <EmptyState
+              compact
+              icon={q ? 'search' : KIND_ICON[kind]}
+              title={q ? t('empty.noMatches') : t('empty.storyTitle')}
+              description={q ? t('story.searchEmpty') : t('story.nothing')}
+            />
+          )}
           {list.map((e) => {
             const n = filesByEntry.get(e.id)?.length || 0;
             return (
@@ -404,9 +413,10 @@ export function StoryBibleView() {
         >
           {fileDragOver && <div className="file-drop-overlay"><Icon name="paperclip" size={22} /><span>{t('story.fileDrop')}</span></div>}
           {!selected || !draft ? (
-            <div className="empty-state" style={{ height: '100%' }}>
-              <div className="big"><Icon name="book" size={28} /></div>
-              <div>{t('story.nothing')}</div>
+            <div className="empty-state story-empty" style={{ height: '100%' }}>
+              <span className="story-empty-mark">K</span>
+              <h2>{t('story.emptyTitle')}</h2>
+              <p>{t('story.emptySub')}</p>
               <div className="grid-3" style={{ width: '100%', maxWidth: 620, marginTop: 12 }}>
                 {KINDS.map((k) => (
                   <div key={k} className="welcome-card" onClick={() => createEntry(k)}>
@@ -425,11 +435,27 @@ export function StoryBibleView() {
                 <button className="danger" onClick={remove}><Icon name="trash" size={14} /></button>
               </div>
               <TagInput tags={draft.tags} onChange={(tags) => { setDraft({ ...draft, tags }); setDirty(true); }} />
-              <textarea
-                value={draft.content}
-                onChange={(e) => { setDraft({ ...draft, content: e.target.value }); setDirty(true); }}
-                placeholder={t('story.content') + '…'}
-              />
+              <div className="story-content-head">
+                <label>{t('story.content')}</label>
+                <div className="story-mode" role="group" aria-label={t('story.content')}>
+                  <button type="button" className={contentMode === 'write' ? 'on' : ''} onClick={() => setContentMode('write')}>
+                    <Icon name="pencil" size={12} /> {t('story.write')}
+                  </button>
+                  <button type="button" className={contentMode === 'preview' ? 'on' : ''} onClick={() => setContentMode('preview')}>
+                    <Icon name="book" size={12} /> {t('story.preview')}
+                  </button>
+                </div>
+              </div>
+              {contentMode === 'preview' ? (
+                <div className="story-md" ref={mdRef} dangerouslySetInnerHTML={{ __html: entryHtml }} />
+              ) : (
+                <textarea
+                  value={draft.content}
+                  onChange={(e) => { setDraft({ ...draft, content: e.target.value }); setDirty(true); }}
+                  placeholder={t('story.content') + '…'}
+                />
+              )}
+              <div className="hint story-md-hint">{t('story.mdHint')}</div>
 
               <div className="card attach-card">
                 <div className="attach-head">
@@ -445,7 +471,9 @@ export function StoryBibleView() {
                     {entryFiles.map((f) => (
                       <span key={f.id} className="attach-file-chip" title={`${f.name} · ${formatBytes(f.bytes)}`}>
                         <button className="attach-open" onClick={() => openPreview(f)}>
-                          <Icon name="file" size={12} />
+                          <span className={`file-badge ${/\.(md|markdown|mdx)$/i.test(f.name) ? 'md' : /\.(txt|text)$/i.test(f.name) ? 'txt' : 'doc'}`}>
+                            {/\.(md|markdown|mdx)$/i.test(f.name) ? 'MD' : /\.(txt|text)$/i.test(f.name) ? 'TXT' : 'DOC'}
+                          </span>
                           <span className="n">{f.name}</span>
                           <span className="sz">{formatBytes(f.bytes)}</span>
                         </button>
@@ -491,54 +519,23 @@ export function StoryBibleView() {
       </div>
 
       {preview && (
-        <Modal title={preview.name} onClose={() => setPreview(null)} width={720}>
-          <div className="hint" style={{ marginBottom: 8 }}>{t('story.previewHint')}</div>
-          <pre className="file-preview">{preview.content}</pre>
-        </Modal>
+        <FilePreviewModal
+          name={preview.name}
+          kind="story"
+          bytes={preview.bytes}
+          content={preview.content}
+          onClose={() => setPreview(null)}
+        />
       )}
 
       {importFiles && (
-        <Modal
-          title={t('story.importTitle')}
-          onClose={() => { if (!importing) setImportFiles(null); }}
-          width={720}
-          footer={(
-            <div className="row" style={{ justifyContent: 'flex-end' }}>
-              <button onClick={() => setImportFiles(null)} disabled={importing}>{t('confirm.cancel')}</button>
-              <button className="primary" onClick={runImport} disabled={importing || !freshEntries.length}>
-                <Icon name="download" size={14} /> {importing ? t('story.importing') : t('story.importRun').replace('{n}', String(freshEntries.length))}
-              </button>
-            </div>
-          )}
-        >
-          <div className="hint" style={{ marginBottom: 10 }}>{t('story.importHint')}</div>
-          <div className="import-files">
-            {importFiles.map((f) => <span key={f.name} className="tag-chip"><Icon name="file" size={12} /> {f.name}</span>)}
-          </div>
-          <div className="field" style={{ marginTop: 12 }}>
-            <label>{t('story.importAs')}</label>
-            <select value={importKind} onChange={(e) => setImportKind(e.target.value as StoryKind)}>
-              {KINDS.map((k) => <option key={k} value={k}>{t('story.' + k)}</option>)}
-            </select>
-            <div className="hint">{t('story.importAsHint')}</div>
-          </div>
-          {importPreview.warnings.length > 0 && (
-            <div className="import-warnings">
-              {importPreview.warnings.slice(0, 6).map((w, i) => <div key={i}>⚠ {w}</div>)}
-            </div>
-          )}
-          {skippedExisting > 0 && <div className="hint" style={{ marginBottom: 8 }}>{t('story.importSkip').replace('{n}', String(skippedExisting))}</div>}
-          <div className="import-list">
-            {freshEntries.map((e, i) => (
-              <div key={`${e.title}-${i}`} className="import-row">
-                <span className="kind-badge">{t('story.' + e.kind)}</span>
-                <span className="t">{e.title}</span>
-                <span className="d">{e.content.replace(/\s+/g, ' ').slice(0, 100)}</span>
-              </div>
-            ))}
-            {freshEntries.length === 0 && <div className="empty-state" style={{ padding: 18 }}>{t('story.importNone')}</div>}
-          </div>
-        </Modal>
+        <StoryImportModal
+          files={importFiles}
+          existingTitles={scoped.map((e) => e.title)}
+          defaultKind={importDefaultKind}
+          onClose={() => setImportFiles(null)}
+          onImport={runImport}
+        />
       )}
     </div>
   );

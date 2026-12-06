@@ -1,7 +1,20 @@
 import { useEffect, useState } from 'react';
-import { Icon } from '../Icons';
+import { Icon, type IconName } from '../Icons';
 import { useT } from '../../i18nReact';
-import type { ToolStep } from '../../lib/toolProgress';
+import type { ToolStep, ToolStepKind } from '../../lib/toolProgress';
+
+const STEP_ICON: Record<ToolStepKind, IconName> = {
+  project: 'project',
+  entry: 'book',
+  chapter: 'scroll',
+  read: 'file',
+  search: 'search',
+  memory: 'memory',
+  skill: 'sparkle',
+  web: 'globe',
+  mode: 'target',
+  other: 'tools'
+};
 
 /**
  * True when the title already repeats the type (`Chapter 1 — Low Tide` +
@@ -73,7 +86,9 @@ export function ToolLog({
           {steps && steps.length
             ? steps.slice(showAll ? 0 : hidden).map((s, i) => (
               <div key={i} className={`tl-row ${s.ok ? 'ok' : 'err'} ${s.kind === 'mode' ? 'mode' : ''}`}>
-                <span className="tl-dot" aria-hidden />
+                <span className={`tl-icon kind-${s.kind}`} aria-hidden>
+                  <Icon name={STEP_ICON[s.kind] || 'tools'} size={11} />
+                </span>
                 {/* The subject leads and the type follows: `$ Sari Winata · story bible`
                     reads like a command output; the old order led with the label,
                     which made every row start with the same word. */}
@@ -96,7 +111,7 @@ export function ToolLog({
             ))
             : tools.slice(showAll ? 0 : hidden).map((n, i) => (
               <div key={i} className="tl-row ok">
-                <span className="tl-dot" aria-hidden />
+                <span className="tl-icon kind-other" aria-hidden><Icon name="tools" size={11} /></span>
                 <span className="tl-name mono">{n}</span>
                 <span className="tl-state">{t('agent.stepOk')}</span>
               </div>

@@ -271,6 +271,11 @@ Agen menulis ke bab, bukan ke chat, saat keluarannya panjang. Prosa tetap di lua
 ## Sprint menulis
 Di papan Tulis, **Sprint** memulai dorongan berwaktu: pilih 10, 15, 25, atau 50 menit dan papan menampilkan hitungan mundur serta jumlah kata yang bertambah sejak mulai. Timer tidak mengunci editor dan tidak mengubah bab; berhenti lebih awal cukup satu klik. Babmu tersimpan persis seperti sebelumnya.
 
+## Kitab di samping halaman
+Rel kiri papan Tulis punya tab **Bab** dan **Kitab**. Tab Kitab mencari dan menyaring entri kanon, merender entri sebagai Markdown, mengeditnya di tempat, menyisipkan referensi `[[Entri]]` di kursor, dan mengirim entri yang terbuka ke editor AI sebagai konteks.
+
+**Impor** mengubah file Markdown, TXT, JSON, dan CSV menjadi entri di buku yang sedang terbuka. Pratinjaunya menyebut file sumber, membiarkanmu memilih jenis cadangan, dan melewati judul yang sudah ada sebelum ada yang ditulis. **Fokus** menyembunyikan kedua panel samping dan rel aplikasi; Esc mengembalikannya.
+
 ## Status dan alur
 Status bab mengisi Story Flow, yang mengubah beat jadi bab. Jumlah kata mengisi Writing Stats.
 
@@ -352,7 +357,7 @@ Pengaturan dikelompokkan berdasarkan tujuanmu, bukan model data:
 Kotak pencarian di atas nav menemukan kontrol, bukan hanya bagian: ketik `cache` untuk mendarat di baris cache pada halaman model. `↑`/`↓` berpindah, `Enter` melompat dan memfokuskan kontrol, `Esc` membersihkan.
 
 ## Bahasa
-Tampilan → Bahasa mengganti antarmuka antara English (US), English (UK), English 1700-an, Bahasa Indonesia, Español, हिन्दी, 日本語, dan Bahasa Bajak Laut. English (UK) memakai ejaan Britania. Spanyol, Hindi, Jepang, Bajak Laut, dan English 1700-an masih beta: studio hariannya sudah diterjemahkan, sementara pengaturan lanjutan jatuh ke bahasa Inggris dan memberi tahu. Bajak Laut dan English 1700-an adalah gaya bicara, jadi dokumen dan EPUB yang diekspor tetap bertag bahasa Inggris.
+Tampilan → Bahasa mengganti antarmuka antara English (US), English (UK), English 1700-an, Bahasa Indonesia, Español, हिन्दी, 日本語, dan Bahasa Bajak Laut. English (UK) memakai ejaan Britania. Semua bahasa sudah keluar dari beta: studio proyek, rel menulis, dan pembacaan Kitab Cerita ikut diterjemahkan, dan label lanjutan yang belum diterjemahkan jatuh ke bahasa Inggris tanpa lencana. Bajak Laut dan English 1700-an adalah gaya bicara, jadi dokumen dan EPUB yang diekspor tetap bertag bahasa Inggris.
 
 ## Sederhana vs lanjutan
 Mode sederhana menyembunyikan parameter model lanjutan dan grup Ekstensi. Tidak ada yang dihapus — *Tampilkan pengaturan lanjutan*, juga di palette, mengembalikan semuanya, dan pilihannya diingat.

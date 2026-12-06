@@ -37,6 +37,7 @@ const GROUPS = {
     'db-test.mjs',        // sql.js schema/migrations/CRUD — no build output needed
     'db-migration-test.mjs', // versioned migrations, pre-upgrade backup, newer-DB refusal
     'snapshot-test.mjs',     // Time Machine: naming, isolation, retention, path safety
+    'file-dialogs-test.mjs', // native save/open helpers + confined E2E seam
     'library-export-test.mjs', // portable copy: whole library, no keys/approvals, live DB untouched
     'model-caps-test.mjs',   // capability inference, cache profiles, persisted registry
     'settings-index-test.mjs', // settings IA: groups, search, mode gating, reset defaults
@@ -52,6 +53,8 @@ const GROUPS = {
     'bundle-budget.mjs',     // built asset sizes: chunk/total JS + CSS caps (skips without dist/)
     'ai-parser-test.mjs', // baseUrlCandidates, SseParser, dataLines, extractError, statusHint
     'tools-test.mjs',     // agent tools vs a real temp DB
+    'notes-test.mjs',     // planning notes: chat link, JSON/Markdown export/import
+    'cover-test.mjs',     // project covers: palettes, monograms, upload validation
     'agent-e2e-test.mjs', // one agent run: project + 12 bible entries + chapter (15 rounds)
     'tool-progress-test.mjs', // tool result → readable progress step (kind, title, ok)
     'manuscript-test.mjs',  // offline manuscript check: dialogue, filter words, long sentences
@@ -71,6 +74,8 @@ const GROUPS = {
   ],
   'e2e-local': [
     'gui-test.mjs',       // boots vite+electron, drives the real UI (chat, tools, prompts)
+    'notes-gui-test.mjs', // boots vite+electron: chat tool isolation + chat/notes links
+    'studio-gui-test.mjs', // boots vite+electron: v1.3.5 project studio, Bible rail import, focus mode
     'focus-test.mjs',     // boots vite+electron, keyboard-focus regression suite
     'quick-switch-test.mjs', // boots vite+electron, Ctrl+P chat/project switcher
     'ui-task5-test.mjs',  // boots vite+electron, Task 5 studio UX (ability row, meter, drop, regen)

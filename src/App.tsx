@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
-import { useData, useSettings, useUi, runAutomations, dbCall, createChatUi, clearToastTimers, createProjectUi } from './store';
+import { useData, useSettings, useUi, runAutomations, dbCall, createChatUi, clearToastTimers } from './store';
 import { resolveTheme } from './lib/appearance';
-import { Sidebar } from './components/Sidebar';
+import { Sidebar, SidebarFocusBar } from './components/Sidebar';
 import { ChatView } from './components/ChatView';
 // Route-level code splitting (Task 11): Chat and the sidebar are on the startup
 // path, everything else loads on first visit. The fallback mirrors the page
@@ -17,11 +17,12 @@ const StatsView = lazy(() => import('./components/StatsView').then((m) => ({ def
 const TextDumpView = lazy(() => import('./components/TextDumpView').then((m) => ({ default: m.TextDumpView })));
 const AboutView = lazy(() => import('./components/AboutView').then((m) => ({ default: m.AboutView })));
 const GuideView = lazy(() => import('./components/GuideView').then((m) => ({ default: m.GuideView })));
+const NotesView = lazy(() => import('./components/NotesView').then((m) => ({ default: m.NotesView })));
 import { CommandPalette } from './components/CommandPalette';
 import { ShortcutsSheet } from './components/ShortcutsSheet';
 import { WhatsNewModal } from './components/WhatsNewModal';
+import { NewProjectModal } from './components/NewProjectModal';
 import { SeventhShelf } from './components/SeventhShelf';
-import { textPrompt } from './components/TextPrompt';
 import { useUnreadStore } from './unreadStore';
 import { htmlLang, translate } from './i18n';
 import { SHORTCUTS, matchesCombo } from './lib/shortcuts';
@@ -43,6 +44,8 @@ export default function App() {
   const route = useData((s) => s.route);
   const activeChatId = useData((s) => s.activeChatId);
   const sidebarHidden = useUi((s) => s.sidebarHidden);
+  const newProjectOpen = useUi((s) => s.newProjectOpen);
+  const newProjectAfter = useUi((s) => s.newProjectAfter);
   const [seventhOpen, setSeventhOpen] = useState(false);
 
   // boot: load settings then data
@@ -214,14 +217,10 @@ export default function App() {
       await createChatUi(translate(lang(), 'app.newChat'), useData.getState().activeProjectId);
     };
     const openPrompts = () => openPromptLibraryUi();
-    const newProject = async () => {
-      const name = await textPrompt({
-        title: translate(lang(), 'projects.name'),
-        confirmLabel: translate(lang(), 'projects.create')
-      });
-      if (!name) return;
-      await createProjectUi(name);
-      useData.getState().navigate('projects');
+    const newProject = () => {
+      // The native menu opens the same project studio as the sidebar and the
+      // shelf; no second, one-line creation path.
+      useUi.getState().openNewProject('projects');
     };
     const offAction = window.inkwell.onUi('ui:action', (action: string) => {
       if (action === 'new-chat') newChat();
@@ -296,6 +295,7 @@ function RouteFallback() {
     case 'projects': body = <ProjectsView />; break;
     case 'stats': body = <StatsView />; break;
     case 'dump': body = <TextDumpView />; break;
+    case 'notes': body = <NotesView />; break;
     case 'settings': body = <SettingsView initialSection="providers" />; break;
     case 'settings-plugins': body = <SettingsView initialSection="plugins" />; break;
     case 'settings-appearance': body = <SettingsView initialSection="appearance" />; break;
@@ -308,6 +308,7 @@ function RouteFallback() {
     <div className={`app ${sidebarHidden ? 'sidebar-hidden' : ''}`} id="app-root" tabIndex={-1}>
       <Sidebar />
       <div className="main">
+        <SidebarFocusBar />
         {/* Lazy routes: the fallback mirrors the page chrome so a first visit to
             Settings, the bible or the guide does not jump the layout. */}
         <Suspense fallback={<RouteFallback />}>{body}</Suspense>
@@ -315,6 +316,13 @@ function RouteFallback() {
       <CommandPalette />
       <ShortcutsSheet />
       <WhatsNewModal />
+      <NewProjectModal
+        open={newProjectOpen}
+        onClose={() => useUi.getState().closeNewProject()}
+        onCreated={() => {
+          if (newProjectAfter) useData.getState().navigate(newProjectAfter);
+        }}
+      />
       <SeventhShelf open={seventhOpen} onClose={() => setSeventhOpen(false)} />
       <Toasts />
     </div>

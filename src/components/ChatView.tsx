@@ -1,4 +1,4 @@
-import { memo, useEffect, useMemo, useRef, useState, useCallback } from 'react';
+import { memo, useEffect, useMemo, useRef, useState, useCallback, lazy, Suspense } from 'react';
 import { useData, useSettings, useUi, dbCall, uid, runAutomations, createChatUi, DONATE_URL, SAWERIA_URL, getModelOverride, createProjectUi } from '../store';
 import { Chat, Message, Provider, GenerateRequest, GenChunk, MessageFileMeta } from '../types';
 import { useMarkdown, useThrottledMarkdown, extractFirstTitle, hardenLinks } from '../markdown';
@@ -8,12 +8,14 @@ import { useVerifyStore } from '../verifyStore';
 import { ModelStatusBar } from './ModelStatusBar';
 import { useUnreadStore } from '../unreadStore';
 import { Composer } from './Composer';
-import { ModelSettingsModal } from './ModelSettingsModal';
+// Modals are opened on demand; keeping their code out of the initial bundle
+// leaves the transcript path light (the Settings chunk already owns its copy).
+const ModelSettingsModal = lazy(() => import('./ModelSettingsModal').then((m) => ({ default: m.ModelSettingsModal })));
 import { MenuItem, Modal, Popover } from './Ui';
 import { confirmDialog, textPrompt } from './TextPrompt';
 import { expandMentions, buildCandidates, MentionCandidate, MentionKind } from '../mentions';
 import { useWriteStats } from '../writeStats';
-import { FilePreviewModal } from './FilePreviewModal';
+const FilePreviewModal = lazy(() => import('./FilePreviewModal').then((m) => ({ default: m.FilePreviewModal })));
 import {
   buildAttachmentPrompt, attachmentBytes, formatBytes,
   MAX_CHAT_FILES, MAX_CHAT_FILE_BYTES, MAX_CHAT_TOTAL_BYTES
@@ -24,7 +26,7 @@ import type { ToolStep } from '../lib/toolProgress';
 import { shortcutById, matchesCombo } from '../lib/shortcuts';
 import {
   buildSystemPrompt as composeSystemPrompt, parseSkillsOff, parseSkillsOn,
-  parseSkillCommand, matchSkills, ChatMode, CHAT_MODES
+  parseSkillCommand, matchSkills, ChatMode, CHAT_MODES, isChatMode
 } from '../lib/prompt';
 import { MessageBubble } from './chat/MessageBubble';
 import { StreamingBubble } from './chat/StreamingBubble';
@@ -38,6 +40,7 @@ import {
 } from '../lib/chatContext';
 import type { Attachment } from '../lib/chatContext';
 import { LOW_MEMORY } from '../lib/deviceProfile';
+import { allowedToolNames, allowsMcp, parseChatToolCategories, type ToolCategoryId } from '../lib/toolCategories';
 
 const DEGRADED_MS = 6000;
 
@@ -103,10 +106,12 @@ export function ChatView({ workspace = 'chat' }: { workspace?: 'chat' | 'agent' 
   const styles = useData((s) => s.styles);
   const allChapters = useData((s) => s.chapters);
   const allStory = useData((s) => s.story);
+  const notes = useData((s) => s.notes);
   const activeChatId = useData((s) => s.activeChatId);
   const activeProjectId = useData((s) => s.activeProjectId);
   const route = useData((s) => s.route);
   const navigate = useData((s) => s.navigate);
+  const setNotesChatFilter = useData((s) => s.setNotesChatFilter);
   const setActiveChat = useData((s) => s.setActiveChat);
   const setActiveProject = useData((s) => s.setActiveProject);
   const reloadChatRelated = useData((s) => s.reloadChatRelated);
@@ -285,7 +290,6 @@ export function ChatView({ workspace = 'chat' }: { workspace?: 'chat' | 'agent' 
   const [thinkBudget, setThinkBudget] = useState<number | null>(null);
   // Local mirror so the picker reacts instantly; the chat row is the truth.
   const [thinkLevel, setThinkLevel] = useState<ThinkLevel | null>(null);
-  const [toolsOn, setToolsOn] = useState<boolean | null>(null);
   const [memOn, setMemOn] = useState<boolean | null>(null);
   // Session goal pinned from the composer ADD panel — injected into every
   // system prompt until cleared (null = no goal).
@@ -293,18 +297,49 @@ export function ChatView({ workspace = 'chat' }: { workspace?: 'chat' | 'agent' 
   useEffect(() => { setGoal(null); }, [activeChatId]);
   // Working mode + agent mode are per-chat rows. Local state makes the switch
   // instant; the row is the source of truth on the next load.
-  const [chatMode, setChatMode] = useState<ChatMode | null>(null);
-  // Web research without agent mode: the same web_search / web_fetch tools,
-  // offered as one switch, per chat (session-scoped — the chat row is full).
-  const [webSearchOn, setWebSearchOn] = useState(false);
+  // null = no local choice yet (read the row); 'none' = the user turned modes
+  // off explicitly. A ChatMode string is an optimistic local selection.
+  const [chatMode, setChatMode] = useState<ChatMode | 'none' | null>(null);
+  // The mode attached to the reply that is landing now. The agent can change
+  // it mid-run with set_mode, so this cannot be a closure read.
+  const [streamMode, setStreamMode] = useState<ChatMode | null>(null);
   // Agent mode is the Agent workspace itself now (v1.3.0): no per-chat toggle
-  // in the message bar, and tools are always on there.
+  // in the message bar. Tool calling is a separate, opt-in preference so a
+  // fresh studio never sends tools until the writer asks for them.
   const chatAgentOn = workspace === 'agent';
+  // Each desk has a default category list in Settings. A chat may override it;
+  // NULL in the chat row means "inherit", while [] means "none selected".
+  const toolDesk = chatAgentOn ? 'agent' : 'chat';
+  const toolsSettingKey = chatAgentOn ? 'agentToolsEnabled' : 'chatToolsEnabled';
+  const categoriesSettingKey = chatAgentOn ? 'agentToolCategories' : 'chatToolCategories';
+  const toolsOn = settings[toolsSettingKey];
+  const deskDefaultCategories = settings[categoriesSettingKey];
+  const chatCategoryOverride = useMemo(
+    () => parseChatToolCategories((chat as any)?.tool_categories, toolDesk),
+    [(chat as any)?.tool_categories, toolDesk]
+  );
+  const selectedToolCategories = chatCategoryOverride ?? deskDefaultCategories;
+  const categoriesOverridden = chatCategoryOverride !== null;
+  // Web is a normal category now, so its top switch mirrors the chat's choice.
+  const webSearchOn = selectedToolCategories.includes('web');
+  const webSearchActive = toolsOn && webSearchOn;
+  const allowedTools = useMemo(
+    () => allowedToolNames(toolDesk, selectedToolCategories),
+    [toolDesk, selectedToolCategories]
+  );
+  const allowMcp = allowsMcp(toolDesk, selectedToolCategories);
   // Chat only plans and brainstorms (v1.3.0): writing prose and revising it
   // belong to the Agent workspace, so a stored write/edit falls back here.
   const allowedModes: ChatMode[] = chatAgentOn ? CHAT_MODES : ['plan', 'brainstorm'];
-  const storedMode: ChatMode = chatMode ?? (((chat as any)?.chat_mode as ChatMode) || 'write');
-  const chatModeOn: ChatMode = allowedModes.includes(storedMode) ? storedMode : allowedModes[0];
+  const rowMode = (chat as any)?.chat_mode;
+  const storedMode: ChatMode | null = chatMode === 'none'
+    ? null
+    : chatMode !== null
+      ? chatMode
+      : isChatMode(rowMode) ? rowMode : null;
+  // No mode is a real state: only a stored/selected mode that this desk
+  // supports turns a prompt block on. Chat never shows write/edit controls.
+  const chatModeOn: ChatMode | null = storedMode && allowedModes.includes(storedMode) ? storedMode : null;
   const chatSkillsOn = parseSkillsOn((chat as any)?.skills_on);
 
   // ---- attachments: files & story content as chips (never inline text) ----
@@ -397,8 +432,8 @@ export function ChatView({ workspace = 'chat' }: { workspace?: 'chat' | 'agent' 
     setOvSystem(chat.system_prompt ?? null);
     // reset overrides that aren't persisted per chat
     setOvTemp(null); setOvMaxTok(null); setOvTopP(null);
-    setThinkOn(null); setThinkBudget(null); setThinkLevel(null); setToolsOn(null); setMemOn(null);
-    setChatMode(null); setWebSearchOn(false);
+    setThinkOn(null); setThinkBudget(null); setThinkLevel(null); setMemOn(null);
+    setChatMode(null);
     setHasOlder(false);
     dbCall<{ rows: Message[]; hasMore: boolean }>('getMessagePage', { chatId: chat.id, limit: MESSAGE_PAGE }).then((page) => {
       if (cancelled) return;
@@ -506,9 +541,11 @@ export function ChatView({ workspace = 'chat' }: { workspace?: 'chat' | 'agent' 
   // flips and when the chat changes; failures leave an empty list, which simply
   // omits the block from the prompt.
   const [mcpToolNames, setMcpToolNames] = useState<string[]>([]);
+  const toolsActive = toolsOn && (allowedTools.length > 0 || (allowMcp && mcpToolNames.length > 0));
   useEffect(() => {
     let cancelled = false;
-    if (!(chatAgentOn || (toolsOn ?? settings.toolsEnabled))) { setMcpToolNames([]); return; }
+    // MCP belongs to the Agent desk only. Chat never sees an MCP tool.
+    if (!chatAgentOn) { setMcpToolNames([]); return; }
     (async () => {
       try {
         const statuses = (await window.inkwell.mcpList())?.data || [];
@@ -519,7 +556,7 @@ export function ChatView({ workspace = 'chat' }: { workspace?: 'chat' | 'agent' 
       } catch { if (!cancelled) setMcpToolNames([]); }
     })();
     return () => { cancelled = true; };
-  }, [toolsOn, settings.toolsEnabled, chatAgentOn, activeChatId]);
+  }, [chatAgentOn, activeChatId]);
 
   // `runSkill` automation action: the chosen skill rides into the next send as
   // the session goal, so the user can see (and edit) what was injected.
@@ -580,12 +617,58 @@ export function ChatView({ workspace = 'chat' }: { workspace?: 'chat' | 'agent' 
    * the model its characters, places and lore without any tool call.
    */
   function bibleEntries(chatRow: Chat, state: ReturnType<typeof useData.getState>) {
-    if (chatAgentOn) return [];
+    // An Agent with the story tools on reads canon through tools. With tools
+    // off (or the story category disabled) it gets the bound project's bible
+    // as plain prompt context, just like Chat.
+    if (chatAgentOn && toolsActive && allowedTools.includes('read_story_bible')) return [];
     const projectId = chatRow.project_id || activeProjectId;
     if (!projectId) return [];
     return state.story
       .filter((e) => !e.project_id || e.project_id === projectId)
       .map((e) => ({ title: e.title, category: e.kind, content: e.content }));
+  }
+
+  /** Included notes for the Agent prompt: the chat's project plus global ones. */
+  function notesForPrompt(chatRow: Chat, state: ReturnType<typeof useData.getState>) {
+    const projectId = chatRow.project_id || activeProjectId;
+    return state.notes
+      .filter((n) => Number(n.included) === 1 && (!n.project_id || n.project_id === projectId))
+      .map((n) => ({ kind: n.kind, title: n.title, content: n.content }));
+  }
+
+  /**
+   * Persist category choices on this chat, leaving NULL to mean inherit. The
+   * store row is updated optimistically so the menu/top Web switch reflect the
+   * click immediately; the DB write keeps it after a reload.
+   */
+  function persistToolCategories(next: ToolCategoryId[], enableTools = false) {
+    if (enableTools && !toolsOn) settings.set(toolsSettingKey, true);
+    if (chat) {
+      useData.setState((s) => ({
+        chats: s.chats.map((c) => c.id === chat.id
+          ? { ...c, tool_categories: JSON.stringify(next) }
+          : c)
+      }));
+      void dbCall('updateChat', { id: chat.id, tool_categories: next });
+    } else {
+      // No row yet (welcome state): the choice becomes this desk's default.
+      settings.set(categoriesSettingKey, next);
+    }
+  }
+
+  function toggleToolCategory(id: ToolCategoryId) {
+    const next = selectedToolCategories.includes(id)
+      ? selectedToolCategories.filter((x) => x !== id)
+      : [...selectedToolCategories, id];
+    persistToolCategories(next, id === 'web' && !selectedToolCategories.includes(id));
+  }
+
+  function resetToolCategories() {
+    if (!chat) return;
+    useData.setState((s) => ({
+      chats: s.chats.map((c) => c.id === chat.id ? { ...c, tool_categories: null } : c)
+    }));
+    void dbCall('updateChat', { id: chat.id, tool_categories: null });
   }
 
   function buildSystemPrompt(
@@ -605,18 +688,25 @@ export function ChatView({ workspace = 'chat' }: { workspace?: 'chat' | 'agent' 
       skillsOff: parseSkillsOff(chatRow.skills_off),
       skillsOn: parseSkillsOn(chatRow.skills_on),
       mode: chatModeOn,
-      agentMode: chatAgentOn,
+      agentMode: chatAgentOn && toolsActive,
       workspace,
       style: state.styles.find((s) => s.id === settings.defaultStyleId) || null,
       goal,
-      toolsEnabled: chatAgentOn || webSearchOn || (toolsOn ?? settings.toolsEnabled),
-      webSearch: webSearchOn && !chatAgentOn,
+      // Chat receives only the note tools; Agent receives the categories it was
+      // granted. Both lanes ship off and only advertise/take tools when active.
+      toolsEnabled: toolsActive,
+      toolScope: chatAgentOn ? 'agent' : 'chat',
+      webSearch: webSearchOn && toolsOn,
+      allowedTools,
+      allowMcp,
+      // Notes are prompt context for Agent. Chat reads them through read_notes.
+      notes: chatAgentOn ? notesForPrompt(chatRow, state) : [],
       // Canon without agent mode: a bound project's bible rides along so the AI
       // can answer about characters that were never attached by hand.
       bible: bibleEntries(chatRow, state),
       // Only connected MCP servers are named, so the model is never told about
       // a tool it cannot call (Task 13).
-      mcpTools: mcpToolNames,
+      mcpTools: allowMcp ? mcpToolNames : [],
       attachments: promptAttachments
     });
   }
@@ -781,7 +871,11 @@ export function ChatView({ workspace = 'chat' }: { workspace?: 'chat' | 'agent' 
       // window so "thinking" cannot starve the actual answer.
       thinkingEnabled: thinkResolved.enabled,
       thinkingBudget: thinkResolved.budget,
-      toolsEnabled: chatAgentOn || webSearchOn || (toolsOn ?? settings.toolsEnabled),
+      toolsEnabled: toolsActive,
+      toolScope: chatAgentOn ? 'agent' : 'chat',
+      webSearch: webSearchOn,
+      allowedTools,
+      allowMcp,
       projectId: chatRow.project_id || activeProjectId || null
     };
 
@@ -791,10 +885,12 @@ export function ChatView({ workspace = 'chat' }: { workspace?: 'chat' | 'agent' 
     setStreamText('');
     setStreamThink('');
     setStreamTools([]); setStreamSteps([]);
+    setStreamMode(chatModeOn);
     stickToBottomRef.current = true;
 
     let accText = '';
     let accThink = '';
+    let accMode: ChatMode | null = chatModeOn;
     let thinkFirstAt = 0;
     let thinkLastAt = 0;
     const accTools: string[] = [];
@@ -867,7 +963,11 @@ export function ChatView({ workspace = 'chat' }: { workspace?: 'chat' | 'agent' 
           // Say it out loud too: the tool row and the composer chip change, but
           // a toast is what makes an automatic switch impossible to miss.
           const switched = /"mode"\s*:\s*"(plan|brainstorm|write|edit)"/.exec(String(c.tool.result || ''))?.[1] as ChatMode | undefined;
-          if (switched) ui.toast(t('mode.switched').replace('{mode}', t('mode.' + switched)), 'ok');
+          if (switched) {
+            accMode = switched;
+            setStreamMode(switched);
+            ui.toast(t('mode.switched').replace('{mode}', t('mode.' + switched)), 'ok');
+          }
         }
         // The agent switched a skill on or off for this chat: refresh the
         // composer chip and say which skill changed.
@@ -898,6 +998,20 @@ export function ChatView({ workspace = 'chat' }: { workspace?: 'chat' | 'agent' 
       if (streamTimer) { clearTimeout(streamTimer); streamTimer = null; }
       off();
     }
+
+    // The main process posts tool-progress chunks BEFORE it returns the run
+    // result, but IPC delivery and the invoke reply are separate tasks. A fast
+    // provider (local model, tiny mock) can therefore resolve before the last
+    // step reaches this window, which used to save "Tools used 1" with no
+    // detail row. Wait briefly for every step the result says was used, then
+    // continue even if a chunk was lost — the reply must never be blocked by
+    // progress telemetry.
+    const expectedSteps = res.ok ? (res.data?.toolsUsed?.length || 0) : 0;
+    const stepWaitUntil = Date.now() + 400;
+    while (accSteps.length < expectedSteps && Date.now() < stepWaitUntil) {
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+    await new Promise((resolve) => setTimeout(resolve, 0));
 
     const aborted = !!(res.ok && (res.data as any)?.aborted);
     const userAborted = aborted || (res.ok === false && !res.error);
@@ -948,7 +1062,8 @@ export function ChatView({ workspace = 'chat' }: { workspace?: 'chat' | 'agent' 
           tokens_out: res.data?.tokensOut ?? null,
           tokens_cached: res.data?.tokensCached ?? null,
           parentId: userMsg.id,
-          toolSteps: accSteps
+          toolSteps: accSteps,
+          mode: accMode
         });
         if (thinkMs > 0) thinkDurationsRef.current[saved.id] = thinkMs;
         // A fresh answer becomes the variant on screen.
@@ -958,6 +1073,28 @@ export function ChatView({ workspace = 'chat' }: { workspace?: 'chat' | 'agent' 
         if (stillHere) setMessages((m) => [...m, saved]);
         else useUnreadStore.getState().markReply(chatId, activeChatIdRef.current);
         runAutomations('message:new', { chatId });
+        // Chat's Plan/Brainstorm reply becomes the running note. Auto-capture
+        // never overwrites a note the user edited by hand (source 'manual'),
+        // and a reply that only read notes must not replace the note it read.
+        if (workspace === 'chat' && !aborted && finalText.trim()
+          // `toolsUsed` is the authoritative list from the run result: a chunk
+          // may still be in flight, and a save_note reply must never be
+          // overwritten by the auto-capture fallback.
+          && !toolsUsed.includes('save_note') && !toolsUsed.includes('read_notes')
+          && (chatModeOn === 'plan' || chatModeOn === 'brainstorm')) {
+          try {
+            await dbCall('upsertNote', {
+              chatId,
+              projectId: chatRow.project_id || activeProjectId || null,
+              kind: chatModeOn,
+              title: title || chatRow.title || undefined,
+              content: finalText,
+              source: 'chat',
+              onlyIfChatSource: true
+            });
+            await useData.getState().reloadNotes();
+          } catch { /* note capture is best-effort */ }
+        }
         if (title) {
           await dbCall('updateChat', { id: chatId, title });
           reloadChatRelated();
@@ -965,7 +1102,7 @@ export function ChatView({ workspace = 'chat' }: { workspace?: 'chat' | 'agent' 
       } else if (aborted && accText && stillHere) {
         // User pressed stop: keep whatever streamed in before the cut
         const saved = await dbCall<Message>('addMessage', {
-          chatId, role: 'assistant', content: accText, thinking: accThink || null, model: effModel, parentId: userMsg.id, toolSteps: accSteps
+          chatId, role: 'assistant', content: accText, thinking: accThink || null, model: effModel, parentId: userMsg.id, toolSteps: accSteps, mode: accMode
         });
         if (thinkMs > 0) thinkDurationsRef.current[saved.id] = thinkMs;
         // A fresh answer becomes the variant on screen.
@@ -977,7 +1114,7 @@ export function ChatView({ workspace = 'chat' }: { workspace?: 'chat' | 'agent' 
         if (accText && stillHere) {
           // keep partial output visible as an unsaved preview is confusing; save it
           const saved = await dbCall<Message>('addMessage', {
-            chatId, role: 'assistant', content: accText, thinking: accThink || null, model: effModel, parentId: userMsg.id, toolSteps: accSteps
+            chatId, role: 'assistant', content: accText, thinking: accThink || null, model: effModel, parentId: userMsg.id, toolSteps: accSteps, mode: accMode
           });
           if (thinkMs > 0) thinkDurationsRef.current[saved.id] = thinkMs;
         // A fresh answer becomes the variant on screen.
@@ -996,6 +1133,7 @@ export function ChatView({ workspace = 'chat' }: { workspace?: 'chat' | 'agent' 
       setStreamText('');
       setStreamThink('');
       setStreamTools([]); setStreamSteps([]);
+      setStreamMode(null);
       reqIdRef.current = null;
       if (canonReloadTimer) { clearTimeout(canonReloadTimer); canonReloadTimer = null; }
       // Guarantee a final refresh even when a write tool finished right before
@@ -1087,6 +1225,7 @@ export function ChatView({ workspace = 'chat' }: { workspace?: 'chat' | 'agent' 
       setStreamText('');
       setStreamThink('');
       setStreamTools([]); setStreamSteps([]);
+      setStreamMode(null);
       reqIdRef.current = null;
     }
   }
@@ -1286,6 +1425,42 @@ export function ChatView({ workspace = 'chat' }: { workspace?: 'chat' | 'agent' 
     setChapterTarget(msg);
   }
 
+  // "Save to Notes": any reply can become a planning note without waiting for
+  // Plan/Brainstorm auto-capture. The note is created as `manual` (the DB enforces
+  // that for createNote), so a later reply never overwrites a reply the user
+  // deliberately kept. It is linked to this chat like an auto-captured note.
+  function openSaveNote(msg: Message) {
+    if (!msg.content.trim() || savedNotes.has(msg.id)) return;
+    setNoteDraft({
+      kind: chatModeOn === 'brainstorm' ? 'brainstorm' : 'plan',
+      title: (extractFirstTitle(msg.content)
+        || (chat?.title && chat.title !== 'New chat' ? chat.title : '')
+        || '').slice(0, 200),
+      included: true
+    });
+    setNoteTarget(msg);
+  }
+
+  async function saveNoteFromMessage() {
+    if (!noteTarget) return;
+    try {
+      await dbCall('createNote', {
+        projectId: chat?.project_id || activeProjectId || null,
+        chatId: chat?.id || null,
+        kind: noteDraft.kind,
+        title: noteDraft.title.trim() || t('notes.untitled'),
+        content: noteTarget.content,
+        included: noteDraft.included
+      });
+      setSavedNotes((prev) => new Set(prev).add(noteTarget.id));
+      setNoteTarget(null);
+      await useData.getState().reloadNotes();
+      ui.toast(t('notes.saveReplyDone'), 'ok');
+    } catch (e: any) {
+      ui.toast(e?.message || String(e), 'error');
+    }
+  }
+
   async function confirmSaveToChapter(msg: Message, targetId: string) {
     let projectId = chat?.project_id || activeProjectId || null;
     if (!projectId) {
@@ -1335,11 +1510,12 @@ export function ChatView({ workspace = 'chat' }: { workspace?: 'chat' | 'agent' 
   // Stable bubble callbacks: the latest logic lives in a ref, the identity
   // never changes, so `memo(MessageBubble)` actually skips re-renders while a
   // reply streams into the sibling bubble.
-  const bubbleActions = useRef({ deleteMsg, editMsg, saveToChapter, regenFrom, resendFrom });
-  bubbleActions.current = { deleteMsg, editMsg, saveToChapter, regenFrom, resendFrom };
+  const bubbleActions = useRef({ deleteMsg, editMsg, saveToChapter, saveToNote: openSaveNote, regenFrom, resendFrom });
+  bubbleActions.current = { deleteMsg, editMsg, saveToChapter, saveToNote: openSaveNote, regenFrom, resendFrom };
   const onDeleteMessage = useCallback((m: Message) => { void bubbleActions.current.deleteMsg(m.id); }, []);
   const onEditMessage = useCallback((m: Message, text: string) => { void bubbleActions.current.editMsg(m, text); }, []);
   const onSaveMessage = useCallback((m: Message) => { bubbleActions.current.saveToChapter(m); }, []);
+  const onSaveNoteMessage = useCallback((m: Message) => { bubbleActions.current.saveToNote(m); }, []);
   // One button per bubble, two meanings: on YOUR message it resends that turn
   // (a fresh answer that stacks as a version); on a REPLY it restarts just that
   // answer. Before this, both lived on the reply and users could not tell them
@@ -1355,7 +1531,10 @@ export function ChatView({ workspace = 'chat' }: { workspace?: 'chat' | 'agent' 
   // Assistant replies already saved as chapters this session (button turns
   // into a checkmark so the same text can't be duplicated by double-clicks).
   const [savedChapters, setSavedChapters] = useState<Set<string>>(new Set());
-  useEffect(() => { setSavedChapters(new Set()); }, [activeChatId]);
+  // Replies already kept as notes this session (same checkmark pattern as
+  // chapters). The note itself lives in the Notes table, not in this Set.
+  const [savedNotes, setSavedNotes] = useState<Set<string>>(new Set());
+  useEffect(() => { setSavedChapters(new Set()); setSavedNotes(new Set()); }, [activeChatId]);
 
   // Motion: only bubbles that appear *while reading* animate. Messages present
   // on load are recorded on the first non-empty render, so opening a long chat
@@ -1390,6 +1569,11 @@ export function ChatView({ workspace = 'chat' }: { workspace?: 'chat' | 'agent' 
 
   // "Save to chapter" target picker state (null = closed).
   const [chapterTarget, setChapterTarget] = useState<Message | null>(null);
+  // "Save to Notes" composer state (null = closed).
+  const [noteTarget, setNoteTarget] = useState<Message | null>(null);
+  const [noteDraft, setNoteDraft] = useState<{ kind: 'plan' | 'brainstorm'; title: string; included: boolean }>({
+    kind: 'plan', title: '', included: true
+  });
   // Chapters of the chat's project — the picker's append options.
   const saveProjectId = chat?.project_id || activeProjectId || null;
   const projectChapters = allChapters
@@ -1405,8 +1589,8 @@ export function ChatView({ workspace = 'chat' }: { workspace?: 'chat' | 'agent' 
   }, [
     chat?.id, chat?.project_id, ovSystem, attachments, goal,
     settings.defaultSystem, settings.agentMd, settings.memoryEnabled,
-    settings.toolsEnabled, settings.defaultStyleId, toolsOn, memOn,
-    chatAgentOn, chatModeOn, chat?.skills_on
+    settings.defaultStyleId, memOn, webSearchOn, notes,
+    chatAgentOn, chatModeOn, chat?.skills_on, selectedToolCategories, allowMcp, mcpToolNames
   ]);
   const contextUsedTokens = useMemo(() => {
     const messagesTokens = visibleMessages.reduce(
@@ -1448,8 +1632,8 @@ export function ChatView({ workspace = 'chat' }: { workspace?: 'chat' | 'agent' 
     return list.slice(0, 4);
   }, [latestChapter, projectChapters, allStory, t]);
 
-  async function setModePersist(mode: ChatMode) {
-    setChatMode(mode);
+  async function setModePersist(mode: ChatMode | null) {
+    setChatMode(mode ?? 'none');
     if (!chat) return;
     await dbCall('updateChat', { id: chat.id, chat_mode: mode });
     await useData.getState().reloadChatRelated();
@@ -1537,8 +1721,15 @@ export function ChatView({ workspace = 'chat' }: { workspace?: 'chat' | 'agent' 
 
   const ov = showAdvanced;
   const pinned = Number(chat.pinned) === 1 || chat.pinned === true;
+  // Notes this conversation wrote (auto-captured plans or save_note calls).
+  // The header count is the link into Notes; a chat with none still opens the
+  // page filtered to this chat, ready for a note made from its plan.
+  const chatNoteCount = notes.filter((n) => n.chat_id === chat.id).length;
+  const openChatNotes = () => { setNotesChatFilter(chat.id); navigate('notes'); };
   const cacheAvailable = cacheProfile.mode === 'auto' || cacheProfile.mode === 'explicit';
-  const toolsCap = toolsOn ?? settings.toolsEnabled;
+  // The cap dot follows the effective tool set: a master switch with every
+  // category off still sends nothing, so it reads as off.
+  const toolsCap = toolsActive;
 
   return (
     <div className={`chat-root ${headerHidden ? 'header-hidden' : ''} ${zen ? 'zen' : ''}`}>
@@ -1560,7 +1751,7 @@ export function ChatView({ workspace = 'chat' }: { workspace?: 'chat' | 'agent' 
           <span className={`cap-dot ${cacheProfile.mode === 'none' ? 'off' : cacheAvailable ? 'on' : 'unk'}`} title={cacheTitle}>
             <Icon name="bolt" size={11} />
           </span>
-          <span className={`cap-dot ${toolsCap ? 'on' : 'off'}`} title={t('chat.tools')}>
+          <span className={`cap-dot ${toolsCap ? 'on' : 'off'}`} title={!toolsOn ? t('chat.toolsOff') : !toolsActive ? t('chat.toolsEmpty') : chatAgentOn ? t('chat.tools') : t('chat.noteTools')}>
             <Icon name="tools" size={11} />
           </span>
           <span
@@ -1576,6 +1767,15 @@ export function ChatView({ workspace = 'chat' }: { workspace?: 'chat' | 'agent' 
           </span>
         </div>
 
+        <button
+          className={`small ghost notes-link ${chatNoteCount ? 'has-notes' : ''}`}
+          onClick={openChatNotes}
+          title={t('notes.chatNotes')}
+          aria-label={t('notes.chatNotes')}
+        >
+          <Icon name="file" size={15} />
+          {chatNoteCount > 0 && <span className="notes-link-count">{chatNoteCount}</span>}
+        </button>
         <button className="small ghost" onClick={() => setModelModal(true)} title={t('model.editTitle')} aria-label={t('model.editTitle')}><Icon name="cpu" size={15} /></button>
         <button className="small ghost" onClick={() => setShowAdvanced(!showAdvanced)} title={t('advanced.title')} aria-label={t('advanced.title')}><Icon name="settings" size={15} /></button>
         <button className={`small ghost ${zen ? 'active' : ''}`} onClick={() => setZen(!zen)} title={t('chat.zen')} aria-label={t('chat.zen')}><Icon name="expand" size={15} /></button>
@@ -1587,6 +1787,7 @@ export function ChatView({ workspace = 'chat' }: { workspace?: 'chat' | 'agent' 
             title={t('chat.menu')} aria-label={t('chat.menu')}>⋯</button>
           <Popover open={menuOpen} onClose={() => setMenuOpen(false)} align="right" width={300}>
             <MenuItem icon="pencil" label={t('chat.rename')} onClick={() => { setMenuOpen(false); void renameChat(); }} />
+            <MenuItem icon="file" label={t('notes.forChat')} onClick={() => { setMenuOpen(false); openChatNotes(); }} />
             <MenuItem icon="pin" label={pinned ? t('chat.unpin') : t('chat.pin')} active={pinned}
               onClick={() => { setMenuOpen(false); void togglePin(); }} />
             <MenuItem icon="download" label={t('chat.export')} onClick={() => { setMenuOpen(false); void exportChat('md'); }} />
@@ -1641,7 +1842,15 @@ export function ChatView({ workspace = 'chat' }: { workspace?: 'chat' | 'agent' 
           </div>
           <div className="row" style={{ gap: 18 }}>
             <label className="toggle" title={thinkSupport === 'no' ? t('think.capNo') : undefined}><input type="checkbox" checked={effThinkOn && thinkSupport !== 'no'} disabled={thinkSupport === 'no'} onChange={(e) => { void setThinkLevelPersist(e.target.checked ? (activeThinkLevel === 'auto' || activeThinkLevel === 'off' ? 'medium' : activeThinkLevel) : 'off'); }} /> <Icon name="brain" size={14} /> {t('chat.think')}</label>
-            <label className="toggle"><input type="checkbox" checked={toolsOn ?? settings.toolsEnabled} onChange={(e) => setToolsOn(e.target.checked)} /> <Icon name="tools" size={14} /> {t('chat.tools')}</label>
+            {!toolsOn ? (
+              <span className="hint"><Icon name="tools" size={13} /> {t('chat.toolsOffHint')}</span>
+            ) : !toolsActive ? (
+              <span className="hint"><Icon name="tools" size={13} /> {t('chat.toolsEmptyHint')}</span>
+            ) : chatAgentOn ? (
+              <span className="hint"><Icon name="tools" size={13} /> {t('chat.toolsAlways')}</span>
+            ) : (
+              <span className="hint"><Icon name="file" size={13} /> {t('chat.noteToolsOn')}</span>
+            )}
             <label className="toggle"><input type="checkbox" checked={memOn ?? settings.memoryEnabled} onChange={(e) => setMemOn(e.target.checked)} /> <Icon name="memory" size={14} /> {t('advanced.memory')}</label>
           </div>
           {thinkSupport === 'no' && <div className="hint" style={{ marginTop: 6 }}>{t('think.capNo')}</div>}
@@ -1701,6 +1910,8 @@ export function ChatView({ workspace = 'chat' }: { workspace?: 'chat' | 'agent' 
             onEdit={onEditMessage}
             onSaveChapter={onSaveMessage}
             savedToChapter={savedChapters.has(m.id)}
+            onSaveNote={onSaveNoteMessage}
+            savedToNote={savedNotes.has(m.id)}
             tokensLabel={tokenLabel(m)}
             thinkMs={thinkDurationsRef.current[m.id]}
             variant={m.role === 'user' ? tx.userVersions.get(m.id) : tx.aiVersions.get(m.id)}
@@ -1712,6 +1923,7 @@ export function ChatView({ workspace = 'chat' }: { workspace?: 'chat' | 'agent' 
           html={streamHtml}
           text={streamText}
           think={streamThink}
+          mode={streamMode}
           tools={streamTools}
           steps={streamSteps}
           thinkingDisplay={settings.thinkingDisplay}
@@ -1778,8 +1990,21 @@ export function ChatView({ workspace = 'chat' }: { workspace?: 'chat' | 'agent' 
         onPickThinkLevel={(l) => { void setThinkLevelPersist(l); }}
         thinkLevelMode={activeThinkLevel}
         maxThinkBudget={maxThinkBudget}
-        webSearchOn={webSearchOn}
-        onToggleWebSearch={(v) => setWebSearchOn(v)}
+        webSearchOn={webSearchActive}
+        onToggleWebSearch={(v) => {
+          // Web is a category now. Turning it on from its shortcut also opts
+          // this desk into tool calling, matching the old behaviour.
+          const next = v
+            ? [...new Set([...selectedToolCategories, 'web' as ToolCategoryId])]
+            : selectedToolCategories.filter((x) => x !== 'web');
+          persistToolCategories(next, v);
+        }}
+        toolsOn={toolsOn}
+        onToggleTools={(v) => settings.set(toolsSettingKey, v)}
+        toolCategories={selectedToolCategories}
+        onToggleToolCategory={toggleToolCategory}
+        categoriesOverridden={categoriesOverridden}
+        onResetToolCategories={resetToolCategories}
         mode={chatModeOn}
         modes={allowedModes}
         agentWorkspace={chatAgentOn}
@@ -1812,32 +2037,36 @@ export function ChatView({ workspace = 'chat' }: { workspace?: 'chat' | 'agent' 
       />
 
       {filePreview && (
-        <FilePreviewModal
-          name={filePreview.name}
-          kind={filePreview.kind}
-          bytes={filePreview.bytes}
-          content={filePreview.content}
-          loading={filePreview.loading}
-          error={filePreview.error}
-          onClose={() => setFilePreview(null)}
-        />
+        <Suspense fallback={null}>
+          <FilePreviewModal
+            name={filePreview.name}
+            kind={filePreview.kind}
+            bytes={filePreview.bytes}
+            content={filePreview.content}
+            loading={filePreview.loading}
+            error={filePreview.error}
+            onClose={() => setFilePreview(null)}
+          />
+        </Suspense>
       )}
 
       {modelModal && effModel && effProvider && (
         // Guard: modal tanpa provider tidak punya key override yang valid.
-        <ModelSettingsModal
-          provider={effProvider}
-          model={effModel}
-          onClose={() => setModelModal(false)}
-          onSave={(ov) => {
-            const mo = { ...settings.modelOverrides };
-            const k = `${effProvider!.id}::${effModel}`;
-            if (ov) mo[k] = ov; else delete mo[k];
-            settings.set('modelOverrides', mo);
-            setModelModal(false);
-            ui.toast(t('toast.saved'), 'ok');
-          }}
-        />
+        <Suspense fallback={null}>
+          <ModelSettingsModal
+            provider={effProvider}
+            model={effModel}
+            onClose={() => setModelModal(false)}
+            onSave={(ov) => {
+              const mo = { ...settings.modelOverrides };
+              const k = `${effProvider!.id}::${effModel}`;
+              if (ov) mo[k] = ov; else delete mo[k];
+              settings.set('modelOverrides', mo);
+              setModelModal(false);
+              ui.toast(t('toast.saved'), 'ok');
+            }}
+          />
+        </Suspense>
       )}
 
       {chapterTarget && (
@@ -1846,6 +2075,50 @@ export function ChatView({ workspace = 'chat' }: { workspace?: 'chat' | 'agent' 
           onClose={() => setChapterTarget(null)}
           onConfirm={(id) => { void confirmSaveToChapter(chapterTarget, id); }}
         />
+      )}
+
+      {noteTarget && (
+        <Modal
+          title={t('notes.saveReplyTitle')}
+          onClose={() => setNoteTarget(null)}
+          footer={<>
+            <button className="ghost" onClick={() => setNoteTarget(null)}>{t('confirm.cancel')}</button>
+            <button className="primary" onClick={() => { void saveNoteFromMessage(); }}>{t('notes.saveReply')}</button>
+          </>}
+        >
+          <div className="note-save-body">
+            <div className="field">
+              <label>{t('notes.saveReplyKind')}</label>
+              <select
+                value={noteDraft.kind}
+                data-testid="note-save-kind"
+                onChange={(e) => setNoteDraft({ ...noteDraft, kind: e.target.value === 'brainstorm' ? 'brainstorm' : 'plan' })}
+              >
+                <option value="plan">{t('notes.plan')}</option>
+                <option value="brainstorm">{t('notes.brainstorm')}</option>
+              </select>
+            </div>
+            <div className="field">
+              <label>{t('notes.titleLabel')}</label>
+              <input
+                value={noteDraft.title}
+                data-testid="note-save-title"
+                onChange={(e) => setNoteDraft({ ...noteDraft, title: e.target.value })}
+                placeholder={t('notes.untitled')}
+              />
+            </div>
+            <label className="toggle">
+              <input
+                type="checkbox"
+                checked={noteDraft.included}
+                onChange={(e) => setNoteDraft({ ...noteDraft, included: e.target.checked })}
+              />
+              {t('notes.include')}
+            </label>
+            <div className="hint">{t('notes.saveReplyHint')}</div>
+            <pre className="note-save-preview">{noteTarget.content}</pre>
+          </div>
+        </Modal>
       )}
     </div>
   );

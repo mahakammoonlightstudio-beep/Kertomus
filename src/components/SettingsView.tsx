@@ -6,6 +6,7 @@ import { confirmDialog } from './TextPrompt';
 import { SETTINGS_GROUPS, SETTINGS_INDEX, SECTION_DEFAULTS, SettingsSection, searchSettings } from '../lib/settingsIndex';
 
 const SECTION_INDEX_BY_ID = new Map(SETTINGS_INDEX.map((e) => [e.id, e]));
+import { GeneralSection } from './settings/GeneralSection';
 import { ProvidersSection } from './settings/ProvidersSection';
 import { ModelsSection } from './settings/ModelsSection';
 import { BehaviorSection } from './settings/BehaviorSection';
@@ -20,10 +21,12 @@ import { PluginsSection } from './settings/PluginsSection';
 import { AutomationsSection } from './settings/AutomationsSection';
 import { McpSection } from './settings/McpSection';
 import { AboutSection } from './settings/AboutSection';
+import { SupportSection } from './settings/SupportSection';
 import type { AppInfo } from '../types';
 
 /** Which guide article explains each settings section (Task 9). */
 const SECTION_GUIDE: Record<string, string> = {
+  general: 'getting-started',
   providers: 'getting-started',
   models: 'models-and-cache',
   behavior: 'thinking',
@@ -37,6 +40,7 @@ const SECTION_GUIDE: Record<string, string> = {
   plugins: 'plugins',
   automations: 'plugins',
   mcp: 'mcp',
+  support: 'troubleshooting',
   about: 'getting-started'
 };
 
@@ -145,6 +149,7 @@ export function SettingsView({ initialSection, initialMode }: { initialSection?:
 
   let body: React.ReactNode;
   switch (section) {
+    case 'general': body = <GeneralSection />; break;
     case 'providers': body = <ProvidersSection />; break;
     case 'models': body = <ModelsSection />; break;
     case 'behavior': body = <BehaviorSection mode={mode} />; break;
@@ -165,6 +170,7 @@ export function SettingsView({ initialSection, initialMode }: { initialSection?:
       break;
     case 'automations': body = <AutomationsSection />; break;
     case 'mcp': body = <McpSection />; break;
+    case 'support': body = <SupportSection />; break;
     case 'about': body = <AboutSection />; break;
     default: body = <ModelsSection />;
   }

@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useData, dbCall, createProjectUi, runAutomations } from '../store';
+import { useData, dbCall, createProjectUi, runAutomations, openPromptInAgent } from '../store';
 import { useWriteStats } from '../writeStats';
 import { Chapter } from '../types';
 import { useT } from '../i18nReact';
 import { Icon } from './Icons';
 import { confirmDialog } from './TextPrompt';
+import { EmptyState } from './EmptyState';
 import { ProjectPickerBar } from './ProjectPickerBar';
 import { RevisionTimeline } from './RevisionTimeline';
 
@@ -300,9 +301,9 @@ export function ChaptersView() {
     } else {
       prompt = `Break this chapter into a scene-by-scene beat outline (5-9 beats). For each beat give a one-line summary and the emotional turn. Use your story tools to check consistency with my story bible if needed.\n\nChapter title: ${draft.title}\n\n${draft.content.slice(0, 4000)}`;
     }
-    (window as any).__inkwellPendingPrompt = prompt;
-    useData.getState().navigate('chat');
-    window.dispatchEvent(new CustomEvent('inkwell:pending-prompt'));
+    // Critique/continue prompts ask for chapter tools, which belong to the
+    // Agent desk now (v1.3.5) — not to plain Chat.
+    await openPromptInAgent(prompt);
   }
 
   const totalProjectWords = scoped.reduce((acc, c) => acc + wordCount(c.content), 0);
@@ -399,10 +400,12 @@ export function ChaptersView() {
         </div>
         <div className="chapter-editor">
           {!selected || !draft ? (
-            <div className="empty-state" style={{ height: '100%' }}>
-              <div className="big"><Icon name="book" size={28} /></div>
-              <div>{t('chapters.nothing')}</div>
-            </div>
+            <EmptyState
+              className="chapter-empty"
+              icon="book"
+              title={t('empty.chaptersTitle')}
+              description={t('empty.chaptersSub')}
+            />
           ) : (
             <>
               <div className="head">

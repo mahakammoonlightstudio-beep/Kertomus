@@ -15,7 +15,7 @@ const require = createRequire(import.meta.url);
 // refuses by design. This flag is the documented test-only opt-in; it is read
 // once when webtools loads, so the app itself can never enable it.
 process.env.OPENPLOT_WEB_ALLOW_LOCAL = '1';
-const { executeTool } = require('../dist-electron/tools.js');
+const { executeTool, executeToolCall, toolDefsForApi } = require('../dist-electron/tools.js');
 const { initDb, closeDb } = require('../dist-electron/db.js');
 
 const results = [];
@@ -45,6 +45,65 @@ const memAck = executeTool({ name: 'save_memory', input: { content: 'likes tea' 
 check('save_memory confirms plainly', /memory saved/i.test(memAck), memAck);
 const mems = parse(executeTool({ name: 'list_memories', input: {} }));
 check('list_memories sees the saved memory', mems.some((m) => m.content === 'likes tea'));
+
+// ---------- 1b. planning notes + Chat tool scope (v1.3.5) ----------
+const noteSaved = parse(executeTool({ name: 'save_note', input: { kind: 'plan', title: 'Alpha plan', content: 'Open on the storm.' } }, { projectId: projA.id, chatId: 'chat-notes' }));
+check('save_note returns an id and keeps the kind', !!noteSaved.id && noteSaved.kind === 'plan', JSON.stringify(noteSaved));
+const noteRow = dbCall('listNotes', { projectId: projA.id }).find((n) => n.id === noteSaved.id);
+check('save_note persists project, chat and content',
+  noteRow?.project_id === projA.id && noteRow?.chat_id === 'chat-notes' && /Open on the storm/.test(noteRow?.content || ''));
+const notesRead = parse(executeTool({ name: 'read_notes', input: { kind: 'plan' } }, { projectId: projA.id }));
+check('read_notes returns the saved note', notesRead.count === 1 && notesRead.notes[0].title === 'Alpha plan', JSON.stringify(notesRead).slice(0, 100));
+
+const chatDefs = toolDefsForApi({ scope: 'chat' }).map((t) => t.name).sort();
+check('chat tool defs contain only the note tools', chatDefs.join(',') === 'read_notes,save_note', chatDefs.join(','));
+const chatWebDefs = toolDefsForApi({ scope: 'chat', web: true }).map((t) => t.name).sort();
+check('chat web defs add search and fetch', chatWebDefs.join(',') === 'read_notes,save_note,web_fetch,web_search', chatWebDefs.join(','));
+const denied = parse(await executeToolCall({ name: 'create_story_entry', input: { kind: 'lore', title: 'Nope', content: 'x' } }, { toolScope: 'chat' }));
+check('chat scope refuses an Agent tool even if the model calls it', /not available in Chat/.test(denied.error || ''), JSON.stringify(denied));
+const noWeb = parse(await executeToolCall({ name: 'web_search', input: { query: 'x' } }, { toolScope: 'chat', webSearch: false }));
+check('chat scope refuses web tools when Web is off', /not available in Chat/.test(noWeb.error || ''), JSON.stringify(noWeb));
+const allowedNote = parse(await executeToolCall({ name: 'read_notes', input: {} }, { toolScope: 'chat', projectId: projA.id }));
+check('chat scope allows the note tool', allowedNote.count === 1, JSON.stringify(allowedNote).slice(0, 80));
+
+// Per-category permissions are resolved in the renderer but enforced again in
+// the main process. Agent must lose tools it did not receive, and Web must
+// still obey its own switch even when the category list is broad.
+const filteredDefs = toolDefsForApi({
+  scope: 'agent', web: true,
+  allowedTools: ['create_story_entry', 'read_notes', 'web_search']
+}).map((t) => t.name).sort();
+check('agent defs honour the allowed category names',
+  filteredDefs.join(',') === 'create_story_entry,read_notes,web_search', filteredDefs.join(','));
+const webOffDefs = toolDefsForApi({
+  scope: 'agent', web: false,
+  allowedTools: ['create_story_entry', 'web_search', 'web_fetch']
+}).map((t) => t.name).sort();
+check('agent defs still hide web tools when the Web switch is off',
+  webOffDefs.join(',') === 'create_story_entry', webOffDefs.join(','));
+const categoryDenied = parse(await executeToolCall(
+  { name: 'create_chapter', input: { title: 'Nope' } },
+  { toolScope: 'agent', allowedTools: ['create_story_entry'] }
+));
+check('disabled category is refused even if the model calls it',
+  /disabled by the current tool categories/.test(categoryDenied.error || ''), JSON.stringify(categoryDenied));
+const agentWebOff = parse(await executeToolCall(
+  { name: 'web_search', input: { query: 'x' } },
+  { toolScope: 'agent', webSearch: false, allowedTools: ['web_search'] }
+));
+check('agent web tool is refused when Web is off',
+  /Web research is off/.test(agentWebOff.error || ''), JSON.stringify(agentWebOff));
+
+// A note the user edited by hand must survive Chat's running auto-capture.
+dbCall('updateNote', { id: noteSaved.id, content: 'My own wording.' });
+const afterManual = dbCall('upsertNote', { chatId: 'chat-notes', kind: 'plan', content: 'Chat overwrite', source: 'chat', onlyIfChatSource: true });
+check('auto-capture never overwrites a manually edited note', afterManual.content === 'My own wording.', afterManual.content);
+const globalNote = parse(executeTool({ name: 'save_note', input: { kind: 'brainstorm', content: 'A library-wide idea.' } }, {}));
+check('save_note without a project stores a global note', globalNote.ok === true
+  && dbCall('listNotes', { globalOnly: true }).length === 1);
+const globalRead = parse(executeTool({ name: 'read_notes', input: {} }, {}));
+check('read_notes without a project sees global notes only', globalRead.count === 1
+  && globalRead.notes[0].kind === 'brainstorm', JSON.stringify(globalRead).slice(0, 100));
 
 // ---------- 2. story entries ----------
 const created = parse(executeTool({ name: 'create_story_entry', input: { kind: 'item', title: 'Hollow Crown', content: 'a crown', projectId: projB.id } }));
@@ -161,7 +220,6 @@ const afterCreate = parse(executeTool({ name: 'create_chapter', input: { title: 
 check('a project created mid-run unblocks chapter writes', afterCreate.ok === true, JSON.stringify(afterCreate));
 
 // ---------- 4d. web tools: fetch a real page, search a real endpoint ----------
-const { executeToolCall } = require('../dist-electron/tools.js');
 const http = await import('node:http');
 const webServer = http.createServer((req, res) => {
   if (req.url === '/page') {

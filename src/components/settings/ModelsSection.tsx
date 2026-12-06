@@ -4,6 +4,7 @@ import { useT } from '../../i18nReact';
 import { Icon } from '../Icons';
 import { Switch } from '../Ui';
 import { ModelSettingsModal } from '../ModelSettingsModal';
+import { ModelPicker } from '../ModelPicker';
 import { modelTier, resolveModelProfile, smartDefaults } from '../../lib/modelCaps';
 import type { Provider } from '../../types';
 
@@ -87,28 +88,24 @@ export function ModelsSection() {
       <div className="card">
         <div className="field" id="set-default-model">
           <label>{t('models.default')}</label>
-          <select
-            value={selected}
-            onChange={(e) => {
-              if (!e.target.value) {
-                const s = useSettings.getState();
-                s.set('defaultModelRef', null);
-                s.set('defaultModel', null);
-                return;
-              }
-              const [providerId, ...rest] = e.target.value.split('::');
-              setDefault(providerId, rest.join('::'));
+          <ModelPicker
+            providers={providers}
+            value={currentRef?.model || null}
+            placeholder={t('models.auto')}
+            active={(provider, model) => selected === keyOf(provider.id, model)}
+            onPick={(model, provider) => setDefault(provider.id, model)}
+            autoLabel={t('models.auto')}
+            autoActive={!currentRef}
+            onAuto={() => {
+              const s = useSettings.getState();
+              s.set('defaultModelRef', null);
+              s.set('defaultModel', null);
             }}
-          >
-            <option value="">{t('models.auto')}</option>
-            {providers.map((p) => (
-              <optgroup key={p.id} label={p.name}>
-                {(Array.isArray(p.models) ? p.models : []).map((m) => (
-                  <option key={m} value={keyOf(p.id, m)}>{m}</option>
-                ))}
-              </optgroup>
-            ))}
-          </select>
+            triggerClassName="model-picker-trigger settings-model-trigger"
+            ariaLabel={t('models.default')}
+            align="left"
+            width={420}
+          />
           <div className="hint">{t('models.defaultHint')}</div>
         </div>
         <div className="models-smart" id="set-smart-defaults">

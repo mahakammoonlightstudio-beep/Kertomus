@@ -1,6 +1,5 @@
-import { useData, createProjectUi } from '../store';
+import { useData, useUi } from '../store';
 import { useT } from '../i18nReact';
-import { textPrompt } from './TextPrompt';
 import { Icon } from './Icons';
 
 /**
@@ -17,10 +16,8 @@ export function ProjectPickerBar() {
   const activeProjectId = useData((s) => s.activeProjectId);
   const setActiveProject = useData((s) => s.setActiveProject);
 
-  async function create() {
-    const name = await textPrompt({ title: t('projects.name'), confirmLabel: t('projects.create') });
-    if (!name || !name.trim()) return;
-    await createProjectUi(name.trim());
+  function create() {
+    useUi.getState().openNewProject();
   }
 
   return (

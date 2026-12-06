@@ -24,6 +24,12 @@ Header menampilkan model, meter token, dan chip proyek. Setiap chat menyimpan:
 - goal sesi — instruksi tersemat yang masuk ke setiap prompt,
 - pengecualian skill per chat.
 
+## Pemanggilan alat
+Chat dan Agent masing-masing mulai dengan tool calling **mati** dan punya tombol sendiri. Di **Pengaturan → Perilaku Chat** kamu memilih kategori bawaan untuk sesi baru — catatan perencanaan, Kitab Cerita, bab, proyek, memori, mode dan skill, Web, serta MCP — dan menu **Alat** setiap chat bisa menimpa daftar itu atau kembali ke bawaan meja. Menu menampilkan berapa kategori yang aktif dan mana saja; Pengaturan punya tombol Reset default untuk tiap meja. Hanya kategori yang aktif yang dikirim ke model, dan proses utama menolak panggilan dari kategori yang mati. **Riset web** sendiri adalah sebuah kategori, jadi menyalakannya juga mengaktifkan tool calling meja itu.
+
+## Mode
+Mode bersifat opsional dan mulai **mati**. Buka menu mode di composer untuk memilih Rencana atau Ide di Chat, atau Rencana, Ide, Tulis atau Edit di Agent. Balasan yang ditulis dalam mode mendapat pemisah berwarna di transkrip; balasan biasa tidak. Di Chat, kamu yang memilih. Agent bisa menyalakan dan berpindah mode sendiri saat pekerjaan berubah. Riset web dan panggilan tool muncul di dock **Aktivitas** di bawah jawaban, bukan di atasnya.
+
 ## Merapikan
 - **Folder** mengelompokkan chat di sidebar, terpisah untuk Chat dan Agent. Klik folder untuk membukanya dan pakai `+` di sana untuk mulai chat di dalamnya; tarik chat mana pun ke folder untuk memasukkannya, dan ke judul **Chat** untuk mengeluarkannya lagi.
 - **Pin** menahan chat di atas.

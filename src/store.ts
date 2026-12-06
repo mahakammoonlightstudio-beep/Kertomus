@@ -1,9 +1,14 @@
 import { create } from 'zustand';
-import { Provider, Project, Folder, Chat, Message, Memory, StoryEntry, Chapter, FlowBeat, PluginRow, SkillRow, AutomationRow, McpRow, AppInfo, UserPrompt, StyleRow, ModelCapsRecord } from './types';
+import { Provider, Project, Folder, Chat, Message, Memory, Note, StoryEntry, Chapter, FlowBeat, PluginRow, SkillRow, AutomationRow, McpRow, AppInfo, UserPrompt, StyleRow, ModelCapsRecord } from './types';
 import { readPosition, writePosition } from './lib/uiPosition';
+import { deskForRoute, type DeskRoute } from './lib/desk';
 import { useUnreadStore } from './unreadStore';
 import { useWriteStats } from './writeStats';
 import { isLang, type Lang } from './i18n';
+import {
+  DEFAULT_AGENT_TOOL_CATEGORIES, DEFAULT_CHAT_TOOL_CATEGORIES,
+  normalizeToolCategories, type ToolCategoryId
+} from './lib/toolCategories';
 
 // Mahakam Moonlight Studio — official links (v1.0.0 rebrand)
 export const DONATE_URL = 'https://sociabuzz.com/mahakam_moonlight_studio/tribe';
@@ -89,6 +94,10 @@ interface UiState {
   settingsFocus: string | null;
   /** Global keyboard-shortcuts sheet (F1 / Ctrl+Shift+/). */
   shortcutsOpen: boolean;
+  /** One project studio shared by every "New book/project" entry point.
+   *  `newProjectAfter` is the route to land on once the book exists. */
+  newProjectOpen: boolean;
+  newProjectAfter: string | null;
   toast(msg: string, kind?: ToastItem['kind']): void;
   dismiss(id: string): void;
   setPalette(open: boolean, mode?: 'commands' | 'switch'): void;
@@ -96,6 +105,8 @@ interface UiState {
   setSettingsSection(section: string | null, focusId?: string | null): void;
   clearSettingsFocus(): void;
   setShortcuts(open: boolean): void;
+  openNewProject(afterRoute?: string | null): void;
+  closeNewProject(): void;
 }
 
 export const useUi = create<UiState>((set) => ({
@@ -106,6 +117,8 @@ export const useUi = create<UiState>((set) => ({
   settingsSection: null,
   settingsFocus: null,
   shortcutsOpen: false,
+  newProjectOpen: false,
+  newProjectAfter: null,
   toast(msg, kind = 'info') {
     const id = uid();
     set((s) => ({ toasts: [...s.toasts, { id, msg, kind }] }));
@@ -123,7 +136,9 @@ export const useUi = create<UiState>((set) => ({
   setSidebarHidden(hidden) { set({ sidebarHidden: hidden }); },
   setSettingsSection(section, focusId = null) { set({ settingsSection: section, settingsFocus: focusId }); },
   clearSettingsFocus() { set({ settingsFocus: null }); },
-  setShortcuts(open) { set({ shortcutsOpen: open }); }
+  setShortcuts(open) { set({ shortcutsOpen: open }); },
+  openNewProject(afterRoute = null) { set({ newProjectOpen: true, newProjectAfter: afterRoute }); },
+  closeNewProject() { set({ newProjectOpen: false, newProjectAfter: null }); }
 }));
 
 // Toast timers live outside the store state so dismissing a toast (or replacing
@@ -185,6 +200,10 @@ interface SettingsState {
   maxTokens: number;
   topP: number;
   defaultSystem: string;
+  /** Enter sends; when off, Ctrl/Cmd+Enter sends and Enter makes a newline. */
+  sendOnEnter: boolean;
+  /** The quiet draft token/word estimate under the composer. */
+  showTokenChips: boolean;
   agentMd: string;
   /** Author name written into EPUB metadata on export. */
   authorName: string;
@@ -198,7 +217,12 @@ interface SettingsState {
   defaultProviderId: string | null;
   defaultModel: string | null;
   memoryEnabled: boolean;
-  toolsEnabled: boolean;
+  /** Two independent opt-ins: a writer can allow tools in Agent but not Chat. */
+  chatToolsEnabled: boolean;
+  agentToolsEnabled: boolean;
+  /** Stored per desk; Web is a separate switch and is not in these lists. */
+  chatToolCategories: ToolCategoryId[];
+  agentToolCategories: ToolCategoryId[];
   thinkingEnabled: boolean;
   thinkingBudget: number;
   /** auto = expand while streaming, collapse after; expanded/collapsed pin it. */
@@ -252,6 +276,8 @@ const SETTING_SANITIZERS: Record<string, (v: any) => any> = {
   maxTokens: (v) => clampNum(v, 4096, 64, 200000),
   topP: (v) => clampNum(v, 1, 0, 1),
   defaultSystem: (v) => strOr(v, ''),
+  sendOnEnter: (v) => boolOr(v, true),
+  showTokenChips: (v) => boolOr(v, true),
   agentMd: (v) => strOr(v, ''),
   authorName: (v) => strOr(v, ''),
   webSearchProvider: (v) => (v === 'serper' || v === 'brave' ? v : 'exa'),
@@ -261,7 +287,10 @@ const SETTING_SANITIZERS: Record<string, (v: any) => any> = {
   defaultProviderId: (v) => (typeof v === 'string' ? v : null),
   defaultModel: (v) => (typeof v === 'string' ? v : null),
   memoryEnabled: (v) => boolOr(v, true),
-  toolsEnabled: (v) => boolOr(v, true),
+  chatToolsEnabled: (v) => boolOr(v, false),
+  agentToolsEnabled: (v) => boolOr(v, false),
+  chatToolCategories: (v) => normalizeToolCategories(v, 'chat'),
+  agentToolCategories: (v) => normalizeToolCategories(v, 'agent'),
   thinkingEnabled: (v) => boolOr(v, true),
   thinkingBudget: (v) => clampNum(v, 4096, 1024, 100000),
   thinkingDisplay: (v) => (v === 'expanded' || v === 'collapsed' ? v : 'auto'),
@@ -298,6 +327,8 @@ export const useSettings = create<SettingsState>((set, get) => ({
   maxTokens: 4096,
   topP: 1,
   defaultSystem: '',
+  sendOnEnter: true,
+  showTokenChips: true,
   agentMd: '',
   authorName: '',
   webSearchProvider: 'exa',
@@ -307,7 +338,12 @@ export const useSettings = create<SettingsState>((set, get) => ({
   defaultProviderId: null,
   defaultModel: null,
   memoryEnabled: true,
-  toolsEnabled: true,
+  // Tool calling is opt-in for each desk (v1.3.5): a new studio answers in
+  // plain text until Chat or Agent is switched on in its own Tools menu.
+  chatToolsEnabled: false,
+  agentToolsEnabled: false,
+  chatToolCategories: [...DEFAULT_CHAT_TOOL_CATEGORIES],
+  agentToolCategories: [...DEFAULT_AGENT_TOOL_CATEGORIES],
   // Thinking defaults ON — models that don't return reasoning fields simply
   // ignore the request, so enabling it globally is safe. The UI hides the
   // control per model; the request rule still refuses to send it to `no` models.
@@ -370,6 +406,7 @@ interface DataState {
   folders: Folder[];
   chats: Chat[];
   memories: Memory[];
+  notes: Note[];
   story: StoryEntry[];
   chapters: Chapter[];
   flowBeats: FlowBeat[];
@@ -385,6 +422,9 @@ interface DataState {
   /** Where Settings was opened from. Leaving Settings returns here instead of
    *  dropping an Agent or Writing session back into Chat. */
   settingsReturnRoute: string | null;
+  /** The desk whose rail is showing. Shared pages (Notes, Stats, Guide) keep
+   *  it instead of falling back to Chat. */
+  deskRoute: DeskRoute;
   /** One-shot request from the novel tree: open this chapter on the board. */
   writingChapterRequest: { projectId: string; chapterId: string; at: number } | null;
   /** Last chapter open on the board, so Settings does not reset the page. */
@@ -392,11 +432,17 @@ interface DataState {
   /** Guide article currently open (route `guide`); deep-linkable. */
   guideSlug: string;
   setGuideSlug(slug: string): void;
+  /** When set, the Notes view shows only the notes linked to this chat.
+   *  Session-only: opening Notes from the sidebar later starts unfiltered. */
+  notesChatFilter: string | null;
+  setNotesChatFilter(chatId: string | null): void;
   load(): Promise<void>;
   reloadChatRelated(): Promise<void>;
   /** Refresh only the Story Bible rows — called after the agent writes an
    *  entry so the view is current without reloading the whole app. */
   reloadStory(): Promise<void>;
+  /** Refresh only the planning notes (Chat auto-capture, Notes editor). */
+  reloadNotes(): Promise<void>;
   /** Refresh only the chapter rows — the same silent refresh for agent
    *  chapter writes (create/update/append). */
   reloadChapters(): Promise<void>;
@@ -424,6 +470,7 @@ export const useData = create<DataState>((set, get) => ({
   folders: [],
   chats: [],
   memories: [],
+  notes: [],
   story: [],
   chapters: [],
   flowBeats: [],
@@ -440,13 +487,18 @@ export const useData = create<DataState>((set, get) => ({
   // saved `chat` route is redirected, so closing the app mid-chat is fine.
   route: savedPosition.route && savedPosition.route !== 'chat' ? savedPosition.route : 'home',
   settingsReturnRoute: 'home',
+  // Restore the rail for a desk route; any other saved route starts on Chat
+  // until the user opens a desk again.
+  deskRoute: deskForRoute(savedPosition.route) || 'chat',
   writingChapterRequest: null,
   writingChapterId: null,
   guideSlug: 'getting-started',
   setGuideSlug(slug) { set({ guideSlug: slug || 'getting-started' }); },
+  notesChatFilter: null,
+  setNotesChatFilter(chatId) { set({ notesChatFilter: chatId || null }); },
   async load() {
     try {
-      const [providers, projects, folders, chats, memories, story, chapters, flowBeats, userPrompts, styles, plugins, skills, automations, mcpServers] = await Promise.all([
+      const [providers, projects, folders, chats, memories, story, chapters, flowBeats, userPrompts, styles, plugins, skills, automations, mcpServers, notes] = await Promise.all([
         dbCall<Provider[]>('listProviders'),
         dbCall<Project[]>('listProjects'),
         dbCall<Folder[]>('listFolders'),
@@ -460,7 +512,8 @@ export const useData = create<DataState>((set, get) => ({
         dbCall<PluginRow[]>('listPlugins'),
         dbCall<SkillRow[]>('listSkills'),
         dbCall<AutomationRow[]>('listAutomations'),
-        dbCall<McpRow[]>('listMcpServers')
+        dbCall<McpRow[]>('listMcpServers'),
+        dbCall<Note[]>('listNotes', {}).catch(() => [] as Note[])
       ]);
       // A stored chat/project can be deleted while the app is closed. Keep the
       // position only if the row still exists; otherwise fall back cleanly.
@@ -469,7 +522,7 @@ export const useData = create<DataState>((set, get) => ({
         ? current.activeChatId : null;
       const activeProjectId = current.activeProjectId && projects.some((p) => p.id === current.activeProjectId)
         ? current.activeProjectId : null;
-      set({ providers: providers.map(normProvider), projects, folders, chats, memories, story, chapters, flowBeats, userPrompts, styles, plugins, skills, automations, mcpServers, activeChatId, activeProjectId });
+      set({ providers: providers.map(normProvider), projects, folders, chats, memories, notes, story, chapters, flowBeats, userPrompts, styles, plugins, skills, automations, mcpServers, activeChatId, activeProjectId });
       // Prune persisted per-id maps once per load: rows deleted outside the app
       // (or by a previous session) used to linger in localStorage forever.
       try {
@@ -489,6 +542,14 @@ export const useData = create<DataState>((set, get) => ({
       set({ story: Array.isArray(story) ? story : [] });
     } catch (e) {
       console.error('story reload failed', e);
+    }
+  },
+  async reloadNotes() {
+    try {
+      const notes = await dbCall<Note[]>('listNotes', {});
+      set({ notes: Array.isArray(notes) ? notes : [] });
+    } catch (e) {
+      console.error('notes reload failed', e);
     }
   },
   async reloadChapters() {
@@ -527,7 +588,8 @@ export const useData = create<DataState>((set, get) => ({
     // route 'chat', so an Agent session clicked in the sidebar (or the
     // palette) landed in Chat and its messages looked missing.
     const chat = get().chats.find((c) => c.id === id) as any;
-    set({ activeChatId: id, route: chat?.workspace === 'agent' ? 'agent' : 'chat' });
+    const desk: DeskRoute = chat?.workspace === 'agent' ? 'agent' : 'chat';
+    set({ activeChatId: id, route: desk, deskRoute: desk });
     persistPosition(get());
   },
   setActiveProject(id) { set({ activeProjectId: id }); persistPosition(get()); },
@@ -540,7 +602,8 @@ export const useData = create<DataState>((set, get) => ({
     // A saved settings route or a null origin would bounce straight back into
     // Settings; Home is the honest fallback.
     const route = back && !back.startsWith('settings') ? back : 'home';
-    set({ route });
+    // A desk route restores its own rail; a shared page keeps the current one.
+    set({ route, deskRoute: deskForRoute(route) || get().deskRoute });
     persistPosition(get());
   },
   navigate(route) {
@@ -550,7 +613,11 @@ export const useData = create<DataState>((set, get) => ({
     if (route.startsWith('settings') && !current.startsWith('settings') && current !== 'guide') {
       set({ settingsReturnRoute: current });
     }
-    set({ route });
+    // Remember which desk owns the screen. A shared page (notes, stats, guide,
+    // a project) leaves the rail where the user came from, so opening it from
+    // Agent no longer swaps the Agent sessions for Chat's.
+    const desk = deskForRoute(route);
+    set(desk ? { route, deskRoute: desk } : { route });
     persistPosition(get());
   }
 }));
@@ -572,7 +639,7 @@ export const useData = create<DataState>((set, get) => ({
 //   runSkill      -> skill id (or name) to apply to the next message
 
 /** Routes a navigate automation may switch to (kept in sync with SettingsView). */
-export const NAVIGABLE_ROUTES = ['home', 'chat', 'agent', 'write', 'story', 'story-agent', 'flow', 'chapters', 'projects', 'stats', 'dump', 'settings', 'about'];
+export const NAVIGABLE_ROUTES = ['home', 'chat', 'agent', 'write', 'story', 'story-agent', 'flow', 'chapters', 'projects', 'stats', 'dump', 'notes', 'settings', 'about'];
 
 // ---------- automations v2 (Task 14) ----------
 
@@ -724,8 +791,8 @@ function summaryOf(a: { action: string }, param: string): string {
  * with the same side effects. Callers navigate themselves — a helper that
  * navigated would fight the Story Bible staying on its own view.
  */
-export async function createProjectUi(name: string): Promise<any> {
-  const p = await dbCall<any>('createProject', { name });
+export async function createProjectUi(name: string, meta: Partial<Project> = {}): Promise<any> {
+  const p = await dbCall<any>('createProject', { name, ...meta });
   await useData.getState().load();
   useData.getState().setActiveProject(p.id);
   runAutomations('project:created', { projectId: p.id });
@@ -749,6 +816,31 @@ export async function createChatUi(
   useData.getState().navigate(workspace === 'agent' ? 'agent' : 'chat');
   runAutomations('chat:new', { chatId: c.id, title });
   return c;
+}
+
+/**
+ * Hand a cross-view prompt (Story Bible, Chapters, Flow, Stats) to the Agent
+ * desk. These prompts ask for story tools, which Chat no longer has (v1.3.5);
+ * sending them to Chat made the model unable to read the very entry it was
+ * asked about. Reuses the open Agent session, otherwise starts one, then uses
+ * the same deferred prompt handshake as before.
+ */
+export async function openPromptInAgent(prompt: string): Promise<boolean> {
+  if (!prompt.trim()) return false;
+  try {
+    const state = useData.getState();
+    const active = state.activeChatId
+      ? state.chats.find((c) => c.id === state.activeChatId && c.workspace === 'agent')
+      : null;
+    if (active) state.navigate('agent');
+    else await createChatUi('New chat', state.activeProjectId, 'agent');
+    (window as any).__inkwellPendingPrompt = prompt;
+    window.dispatchEvent(new CustomEvent('inkwell:pending-prompt'));
+    return true;
+  } catch (e: any) {
+    useUi.getState().toast(e?.message || String(e), 'error');
+    return false;
+  }
 }
 
 export type { Provider, Project, Folder, Chat, Message, Memory, StoryEntry, Chapter, UserPrompt, PluginRow, SkillRow, AutomationRow, McpRow, AppInfo };

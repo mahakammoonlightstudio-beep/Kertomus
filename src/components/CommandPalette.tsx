@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useData, useSettings, useUi, dbCall, createChatUi, createProjectUi, runAutomations, providerList } from '../store';
+import { useData, useSettings, useUi, dbCall, createChatUi, runAutomations, providerList } from '../store';
 import { useT } from '../i18nReact';
-import { textPrompt } from './TextPrompt';
 import { Icon, IconName } from './Icons';
 import { openPromptLibraryUi } from '../App';
 import { visibleSections } from '../lib/settingsIndex';
@@ -63,12 +62,7 @@ export function CommandPalette() {
   const cmds: Cmd[] = useMemo(() => {
     const base: Cmd[] = [
       { id: 'new-chat', group: 'actions', label: t('app.newChat'), icon: 'chat', hint: 'Ctrl+N', run: () => createChatUi() },
-      { id: 'new-project', group: 'actions', label: t('app.newProject'), icon: 'folder', hint: 'Ctrl+Shift+N', run: async () => {
-        const name = await textPrompt({ title: t('projects.name'), confirmLabel: t('projects.create') });
-        if (!name) return;
-        await createProjectUi(name);
-        navigate('projects');
-      } },
+      { id: 'new-project', group: 'actions', label: t('app.newProject'), icon: 'folder', hint: 'Ctrl+Shift+N', run: () => useUi.getState().openNewProject('projects') },
       { id: 'search', group: 'actions', label: t('palette.search'), icon: 'chat', hint: 'Ctrl+F', run: () => window.dispatchEvent(new CustomEvent('inkwell:focus-search')) },
       { id: 'prompts', group: 'actions', label: t('prompt.title'), icon: 'scroll', hint: 'Ctrl+/', run: () => openPromptLibraryUi() },
       { id: 'agent', group: 'actions', label: t('advance.agent'), icon: 'tools', run: () => navigate('agent') },
@@ -79,6 +73,7 @@ export function CommandPalette() {
       { id: 'flow', group: 'actions', label: t('app.flow'), icon: 'target', run: () => navigate('flow') },
       { id: 'stats', group: 'actions', label: t('app.stats'), icon: 'target', run: () => navigate('stats') },
       { id: 'dump', group: 'actions', label: t('dump.title'), icon: 'trash', run: () => navigate('dump') },
+      { id: 'notes', group: 'actions', label: t('notes.title'), icon: 'file', run: () => navigate('notes') },
       { id: 'settings', group: 'actions', label: t('app.settings'), icon: 'settings', hint: 'Ctrl+,', run: () => navigate('settings') },
       // Every Settings section is one palette entry, so “settings: models” or
       // “pengaturan: model” lands on the control without clicking through nav.

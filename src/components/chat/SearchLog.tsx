@@ -53,7 +53,7 @@ export function SearchLog({
         title={open ? t('tools.hide') : t('tools.show')}
       >
         <span className="sl-dots" aria-hidden><i /><i /><i /></span>
-        <span className="sl-title">{t('composer.web')}</span>
+        <span className="sl-title"><Icon name="globe" size={11} /> {t('composer.web')}</span>
         <span className="sl-count">{rows.length}</span>
         {failed > 0 && <span className="sl-fail">{failed}</span>}
         <span className="sl-chev"><Icon name={open ? 'chevronUp' : 'chevronDown'} size={12} /></span>
@@ -65,14 +65,20 @@ export function SearchLog({
               {showAll ? '\u2212' : '+'}{hidden}
             </button>
           )}
-          {rows.slice(showAll ? 0 : hidden).map((r, i) => (
-            <div key={i} className={`sl-line ${r.ok ? 'ok' : 'err'}`}>
-              <span className="sl-prompt" aria-hidden>$</span>
-              <span className="sl-cmd">{r.name}</span>
-              {r.detail ? <span className="sl-out">{r.detail}</span> : null}
-              {live && i === rows.length - (showAll ? 0 : hidden) - 1 && <span className="sl-caret" aria-hidden />}
-            </div>
-          ))}
+          {rows.slice(showAll ? 0 : hidden).map((r, i) => {
+            const searching = r.name === 'web_search';
+            const label = searching ? t('web.searchShort') : t('web.fetchShort');
+            return (
+              <div key={i} className={`sl-line ${r.ok ? 'ok' : 'err'} ${searching ? 'search' : 'fetch'}`}>
+                <span className={`sl-op ${searching ? 'search' : 'fetch'}`} aria-hidden>
+                  <Icon name={searching ? 'search' : 'globe'} size={10} />
+                </span>
+                <span className="sl-cmd">{label}</span>
+                {r.detail ? <span className="sl-out" title={r.detail}>{r.detail}</span> : null}
+                {live && i === rows.length - (showAll ? 0 : hidden) - 1 && <span className="sl-caret" aria-hidden />}
+              </div>
+            );
+          })}
         </div>
       )}
     </div>

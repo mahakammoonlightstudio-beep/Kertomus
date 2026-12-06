@@ -4,8 +4,100 @@ import { ModelBadge } from './MessageBubble';
 import { ModelStatusBar } from '../ModelStatusBar';
 import { useT } from '../../i18nReact';
 import { relativeTime } from '../../lib/chatContext';
-import { useSettings, DONATE_URL, SAWERIA_URL, PAYPAL_URL } from '../../store';
+import { useData, useSettings, useUi, providerList, DONATE_URL, SAWERIA_URL, PAYPAL_URL } from '../../store';
 import { greetingFor, openingFor } from '../../lib/greetings';
+import { ContinueWritingCard } from '../ContinueWritingCard';
+
+const SETUP_KEY = 'openplot.setupChecklist.v1';
+
+/**
+ * The three things a new studio needs, checked from live local state rather
+ * than a tour. Dismissal is a localStorage preference: no account, no telemetry
+ * and nothing added to the library file. Once all three are true it steps out
+ * of the way without asking for a confirmation.
+ */
+function SetupChecklist() {
+  const t = useT();
+  const providers = useData((s) => s.providers);
+  const projects = useData((s) => s.projects);
+  const chapters = useData((s) => s.chapters);
+  const navigate = useData((s) => s.navigate);
+  const [dismissed, setDismissed] = useState(() => {
+    try { return localStorage.getItem(SETUP_KEY) === '1'; } catch { return false; }
+  });
+
+  const hasModel = providers.some(
+    (p) => Number(p.enabled) !== 0 && providerList(p.models).length > 0
+  );
+  const hasBook = projects.length > 0;
+  const hasChapter = chapters.length > 0;
+  const openBook = () => useUi.getState().openNewProject('write');
+  const openChapter = () => {
+    if (!hasBook) { openBook(); return; }
+    navigate('write');
+  };
+  const steps = [
+    {
+      id: 'model', done: hasModel, title: t('setup.model'), hint: t('setup.modelHint'),
+      action: () => navigate('settings'), actionLabel: t('setup.connect')
+    },
+    {
+      id: 'book', done: hasBook, title: t('setup.book'), hint: t('setup.bookHint'),
+      action: openBook, actionLabel: t('projects.newProject')
+    },
+    {
+      id: 'chapter', done: hasChapter, title: t('setup.chapter'), hint: t('setup.chapterHint'),
+      action: openChapter, actionLabel: hasBook ? t('setup.write') : t('projects.newProject')
+    }
+  ];
+  const done = steps.filter((s) => s.done).length;
+
+  function dismiss() {
+    setDismissed(true);
+    try { localStorage.setItem(SETUP_KEY, '1'); } catch { /* storage full: this session still hides it */ }
+  }
+
+  if (dismissed || done === steps.length) return null;
+
+  return (
+    <section className="setup-card" data-testid="setup-checklist" aria-label={t('setup.title')}>
+      <div className="setup-head">
+        <div>
+          <div className="setup-kicker">{t('setup.sub')}</div>
+          <div className="setup-title">{t('setup.title')}</div>
+        </div>
+        <span className="setup-progress">
+          {t('setup.progress').replace('{done}', String(done)).replace('{total}', String(steps.length))}
+        </span>
+        <button
+          className="setup-dismiss"
+          type="button"
+          onClick={dismiss}
+          title={t('setup.dismiss')}
+          aria-label={t('setup.dismiss')}
+        ><Icon name="x" size={13} /></button>
+      </div>
+      <div className="setup-steps">
+        {steps.map((step, i) => (
+          <div key={step.id} className={`setup-step ${step.done ? 'is-done' : ''}`} data-step={step.id}>
+            <span className="sc-mark" aria-hidden="true">
+              {step.done ? <Icon name="check" size={11} /> : i + 1}
+            </span>
+            <span className="sc-copy">
+              <b>{step.title}</b>
+              <small>{step.hint}</small>
+            </span>
+            {step.done
+              ? <span className="setup-done">{t('setup.done')}</span>
+              : (step.id !== 'chapter' || hasBook) && (
+                <button className="small ghost" type="button" onClick={step.action}>{step.actionLabel}</button>
+              )}
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
 
 /**
  * The welcome screen shown when no chat is open. Extracted from ChatView: the
@@ -86,6 +178,8 @@ export function WelcomeScreen({
         </div>
         <p>{t('chat.welcomeSub')}</p>
       </div>
+      <SetupChecklist />
+      <ContinueWritingCard variant="welcome" requireChapter />
       <div className="welcome-cards">
         {ordered.map((c) => (
           <div

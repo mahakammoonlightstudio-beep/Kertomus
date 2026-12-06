@@ -63,6 +63,9 @@ const api = {
   exportEpub: (name: string, author: string, chapters: { title: string; content: string }[], lang?: string) =>
     ipcRenderer.invoke('export:epub', name, author, chapters, lang),
   pickFiles: () => ipcRenderer.invoke('dialog:pickFiles'),
+  // Cover art: the OS dialog grants exactly the file it returned, and the main
+  // process hands back a data URL so the renderer never needs a path.
+  pickImage: () => ipcRenderer.invoke('dialog:pickImage'),
   readFiles: (paths: string[], maxBytes?: number) => ipcRenderer.invoke('files:read', paths, maxBytes),
   // Registers the files the user just dropped, so `files:read` will accept
   // them. The path comes from webUtils for a real File; a synthetic File (no

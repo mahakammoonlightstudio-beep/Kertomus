@@ -3,6 +3,7 @@ import { dbCall, useData, useSettings, useUi } from '../../store';
 import { useT } from '../../i18nReact';
 import { Icon } from '../Icons';
 import { buildSystemPrompt } from '../../lib/prompt';
+import { allowedToolNames, allowsMcp } from '../../lib/toolCategories';
 
 /**
  * Draft survives section switches: leaving Settings → Skills and coming back
@@ -76,8 +77,12 @@ export function AgentMdSection() {
     skills,
     skillsOff: [],
     style: style as any,
-    toolsEnabled: settings.toolsEnabled
-  }), [value, settings.defaultSystem, settings.memoryEnabled, settings.toolsEnabled, memories, skills, style]);
+    workspace: 'agent',
+    toolsEnabled: settings.agentToolsEnabled,
+    webSearch: settings.agentToolCategories.includes('web'),
+    allowedTools: allowedToolNames('agent', settings.agentToolCategories),
+    allowMcp: allowsMcp('agent', settings.agentToolCategories)
+  }), [value, settings.defaultSystem, settings.memoryEnabled, settings.agentToolsEnabled, settings.agentToolCategories, memories, skills, style]);
 
   async function restoreDefault() {
     try {

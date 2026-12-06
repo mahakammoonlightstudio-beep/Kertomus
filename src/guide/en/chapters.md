@@ -23,5 +23,10 @@ Agents write to chapters, not to the chat, when the output is long-form. That ke
 ## Writing sprints
 On the Writing board, **Sprint** starts a timed push: choose 10, 15, 25 or 50 minutes and the board shows a countdown plus the words you have added since the start. The timer never locks the editor and never edits a chapter; ending it early is one click. Your chapter is saved exactly as before.
 
+## The bible beside the page
+The Writing board's left rail has **Chapters** and **Bible** tabs. The Bible tab searches and filters canon entries, renders an entry as Markdown, edits it in place, inserts a link to the entry at the caret, and sends the open entry to the AI editor as context.
+
+**Import** turns Markdown, TXT, JSON and CSV files into entries in the open book. The preview names the source files, lets you choose a fallback kind and skips titles the book already has before anything is written. **Focus** hides both side panels and the app rail; Esc returns.
+
 ## Status and flow
 Chapter status feeds [[route:flow]], which turns beats into chapters. Word counts feed [[route:stats]].

@@ -134,7 +134,7 @@ try {
 const { smoke } = require(outfile);
 const views = smoke();
 
-for (const name of ['app', 'story-agent', 'story', 'settings', 'chat', 'writeHome', 'agentHome']) {
+for (const name of ['app', 'story-agent', 'story', 'settings', 'chat', 'writeHome', 'agentHome', 'notes', 'chapters', 'flow']) {
   const err = views[name + 'Error'];
   check(`renders ${name} without crashing`, !err, err ? err.split('\n').slice(0, 2).join(' | ') : '');
 }
@@ -148,8 +148,8 @@ check('data section offers a portable export and states what stays behind',
   && /Export portable copy/.test(views['settings-data'] || '')
   && /stay on this device/.test(views['settings-data'] || ''));
 const SETTINGS_SECTIONS = [
-  'providers', 'models', 'behavior', 'styles', 'skills', 'agentmd',
-  'appearance', 'memory', 'usage', 'data', 'plugins', 'automations', 'mcp', 'about'
+  'general', 'providers', 'models', 'behavior', 'styles', 'skills', 'agentmd',
+  'appearance', 'memory', 'usage', 'data', 'plugins', 'automations', 'mcp', 'support', 'about'
 ];
 check('every settings section renders without crashing',
   SETTINGS_SECTIONS.every((s) => !views['settings-' + s + 'Error']),
@@ -168,6 +168,31 @@ check('writing without a novel opens the shelf, not an empty board',
 check('agent without a session opens its own bench',
   /agent-home/.test(views.agentHome || '')
   && /The workbench/.test(views.agentHome || '') && /Recent sessions/.test(views.agentHome || ''));
+check('notes page renders its planning empty state',
+  /empty-panel/.test(views.notes || '') && /Plan, then write/.test(views.notes || '')
+  && /No notes yet/.test(views.notes || '') && /New note/.test(views.notes || ''));
+check('bible empty list offers both a first entry and an import',
+  /empty-panel/.test(views.story || '') && /The first entry starts here/.test(views.story || '')
+  && /New entry/.test(views.story || '') && /Import/.test(views.story || ''));
+check('chapters empty editor offers the first page',
+  /chapter-empty/.test(views.chapters || '') && /A blank manuscript/.test(views.chapters || '')
+  && /Create the first chapter and begin/.test(views.chapters || '') && /New chapter/.test(views.chapters || ''));
+check('flow without a project explains the dependency and offers a book',
+  /empty-panel/.test(views.flow || '') && /The board needs a book/.test(views.flow || '')
+  && /Story Flow lives inside a project/.test(views.flow || '') && /New book/.test(views.flow || ''));
+check('home first run shows three setup steps before any data exists',
+  /setup-checklist/.test(views.chat || '') && /Set up your studio/.test(views.chat || '')
+  && /0 of 3 done/.test(views.chat || '') && (views.chat.match(/setup-step/g) || []).length >= 3);
+check('notes page mounts import and both export formats',
+  /notes-head-actions/.test(views.notes || '') && /Import/.test(views.notes || '')
+  && /Export JSON/.test(views.notes || '') && /Export Markdown/.test(views.notes || ''));
+check('project studio renders the empty shelf and the new-book dialog',
+  /projects-empty/.test(views.projects || '') && /An empty shelf, for now/.test(views.projects || '')
+  && /np-layout/.test(views.newProject || '') && /Start a new book/.test(views.newProject || '')
+  && /Planned chapters/.test(views.newProject || '') && /book-cover/.test(views.newProject || ''));
+check('story import dialog previews entries and skips an existing title',
+  /import-row/.test(views.storyImport || '') && /The Salt Archive/.test(views.storyImport || '')
+  && /1 entries were skipped/.test(views.storyImport || '') && /lore-notes\.md/.test(views.storyImport || ''));
 check('simple mode keeps Extend out of the nav',
   !/settings-group-label[^>]*>Extend</.test(views['settings-models'] || '')
   && /Show advanced settings/.test(views['settings-models'] || ''));
@@ -182,9 +207,29 @@ check('models section renders the capability table card',
 check('providers section renders the smart setup card',
   /set-smart-setup/.test(views['settings-providers'] || '')
   && /Smart setup/.test(views['settings-providers'] || ''));
-check('about section publishes the feedback address',
-  /set-feedback-email/.test(views['settings-about'] || '')
-  && /mahakammoonlightstudio@gmail\.com/.test(views['settings-about'] || ''));
+check('support section publishes the feedback address and guide shortcuts',
+  /set-feedback-email/.test(views['settings-support'] || '')
+  && /mahakammoonlightstudio@gmail\.com/.test(views['settings-support'] || '')
+  && /set-support-guide/.test(views['settings-support'] || '')
+  && /Troubleshooting/.test(views['settings-support'] || ''));
+check('general section owns language, layout and the studio snapshot',
+  /set-language/.test(views['settings-general'] || '')
+  && /set-ui-layout/.test(views['settings-general'] || '')
+  && /Studio at a glance/.test(views['settings-general'] || '')
+  && !/set-language/.test(views['settings-appearance'] || ''));
+check('chat behavior groups voice, per-desk tools, reasoning, composer and web research',
+  /behavior-settings/.test(views['settings-behavior'] || '')
+  && /set-chat-tool-calling/.test(views['settings-behavior'] || '')
+  && /set-agent-tool-calling/.test(views['settings-behavior'] || '')
+  && /set-chat-tool-categories/.test(views['settings-behavior'] || '')
+  && /set-agent-tool-categories/.test(views['settings-behavior'] || '')
+  && /MCP/.test(views['settings-behavior'] || '')
+  && /set-send-on-enter/.test(views['settings-behavior'] || '')
+  && /set-show-token-chips/.test(views['settings-behavior'] || '')
+  && /set-web-research/.test(views['settings-behavior'] || ''));
+check('model pickers are searchable and provider-grouped',
+  /model-picker/.test(views.composerFiles || '')
+  && /set-default-model/.test(views['settings-models'] || ''));
 check('chat welcome renders without a provider', /Start a story/i.test(views.chat || '')
   && /Open the last chapter/i.test(views.chat || ''));
 check('welcome shows exactly four quick-start cards',
@@ -193,13 +238,17 @@ check('welcome leads with Connect a model when nothing is connected',
   /welcome-card primary/.test(views.chat || '') && /No model connected yet/.test(views.chat || ''));
 check('composer renders an attachment card with name and size', /file-card/.test(views.composerFiles || '')
   && /notes\.md/.test(views.composerFiles || '') && /4 B/.test(views.composerFiles || ''));
-// v1.3.0: agent mode became the Agent workspace, so the composer keeps only
-// the four working modes (plan, brainstorm, write, edit) — no agent toggle.
-check('composer bar holds four modes, thinking and skills',
-  /comp-modes/.test(views.composerFiles || '') && !/agent-toggle/.test(views.composerFiles || '')
-  && (views.composerFiles.match(/mode-btn/g) || []).length === 4
+// v1.3.5: modes are a menu and start off — the composer keeps one trigger,
+// not an always-on segmented control.
+check('composer bar holds an off mode menu, thinking and skills',
+  /mode-trigger/.test(views.composerFiles || '') && /No mode/.test(views.composerFiles || '')
+  && !/agent-toggle/.test(views.composerFiles || '') && !/mode-seg/.test(views.composerFiles || '')
   && /Skills \(0\)/.test(views.composerFiles || '')
   && /think-btn/.test(views.composerFiles || ''));
+check('composer tool calling is a menu and starts off',
+  /tool-toggle/.test(views.composerFiles || '')
+  && /Tools/.test(views.composerFiles || '')
+  && !/tool-toggle on/.test(views.composerFiles || ''));
 check('composer shows the AI-fallibility disclaimer',
   /composer-disclaimer/.test(views.composerFiles || '')
   && /AI can be wrong/.test(views.composerFiles || ''));
@@ -253,15 +302,19 @@ async function bundleHelper(entry, outfile) {
 }
 const storyHelperFile = path.join(outDir, 'story-data.cjs');
 const positionFile = path.join(outDir, 'ui-position.cjs');
+const deskFile = path.join(outDir, 'desk.cjs');
 const chatFilesHelperFile = path.join(outDir, 'chat-files.cjs');
 const settingsIndexFile = path.join(outDir, 'settings-index.cjs');
+const modelGroupsFile = path.join(outDir, 'model-groups.cjs');
 const appearanceFile = path.join(outDir, 'appearance.cjs');
 let helperError = '';
 try {
   await bundleHelper('src/lib/storyData.ts', storyHelperFile);
   await bundleHelper('src/lib/uiPosition.ts', positionFile);
+  await bundleHelper('src/lib/desk.ts', deskFile);
   await bundleHelper('src/lib/chatFiles.ts', chatFilesHelperFile);
   await bundleHelper('src/lib/settingsIndex.ts', settingsIndexFile);
+  await bundleHelper('src/lib/modelGroups.ts', modelGroupsFile);
   await bundleHelper('src/lib/appearance.ts', appearanceFile);
 } catch (e) {
   helperError = String(e?.message || e);
@@ -295,6 +348,25 @@ if (!helperError) {
   check('position: unknown route and non-string ids are dropped', sanitized.route === 'chat' && sanitized.activeChatId === null && sanitized.activeProjectId === 'p2', json(sanitized));
   localStorage.removeItem('openplot.position.v1');
 
+  // Which rail a screen shows. Flow is an Agent page and shared pages keep the
+  // desk they were opened from; pressing either used to swap to the Chat rail.
+  const desk = require(deskFile);
+  check('rail: Flow is an Agent place, not Chat', desk.deskForRoute('flow') === 'agent');
+  check('rail: Story Agent is an Agent place', desk.deskForRoute('story-agent') === 'agent');
+  check('rail: Chat and Writing own their own desks',
+    desk.deskForRoute('chat') === 'chat' && desk.deskForRoute('write') === 'write');
+  check('rail: a shared page has no desk of its own',
+    desk.deskForRoute('notes') === null && desk.deskForRoute('stats') === null);
+  check('rail: Notes opened from Agent keeps the Agent rail',
+    desk.railDesk('notes', 'agent') === 'agent');
+  check('rail: Stats opened from Writing keeps the Writing rail',
+    desk.railDesk('stats', 'write') === 'write');
+  check('rail: Flow keeps the Agent rail', desk.railDesk('flow', 'chat') === 'agent');
+  check('rail: Home always shows Chat', desk.railDesk('home', 'agent') === 'chat');
+  check('rail: Settings keeps the desk it came from',
+    desk.railDesk('settings-models', 'chat', 'write') === 'write'
+    && desk.railDesk('settings-models', 'agent', 'home') === 'chat');
+
   const chatFiles = require(chatFilesHelperFile);
   check('chat files: formatBytes covers B/KB/MB', chatFiles.formatBytes(4) === '4 B'
     && chatFiles.formatBytes(1536) === '1.5 KB' && chatFiles.formatBytes(1024 * 1024) === '1.0 MB');
@@ -313,6 +385,21 @@ if (!helperError) {
 
   // Deep links and search results scroll to a DOM id. If an entry names an id
   // that no section renders, the user lands on the right page with no target.
+  const { groupModels } = require(modelGroupsFile);
+  const pickerProviders = [
+    { id: 'a', name: 'Alpha', baseUrl: 'https://a/v1', apiKey: '', enabled: true, models: ['nova-small', 'nova-large'] },
+    { id: 'b', name: 'Beta', baseUrl: 'https://b/v1', apiKey: '', enabled: 1, models: ['orbit-mini'] },
+    { id: 'c', name: 'Closed', baseUrl: 'https://c/v1', apiKey: '', enabled: false, models: ['hidden'] }
+  ];
+  check('model groups: one section per enabled API connection',
+    groupModels(pickerProviders).map((g) => g.provider.id).join(',') === 'a,b');
+  check('model groups: model search narrows inside the provider sections',
+    groupModels(pickerProviders, 'nova').map((g) => `${g.provider.id}:${g.models.join('+')}`).join(',') === 'a:nova-small+nova-large');
+  check('model groups: a provider search keeps its whole section',
+    groupModels(pickerProviders, 'beta')[0]?.models.join(',') === 'orbit-mini');
+  check('model groups: an empty search never leaks a disabled key',
+    !groupModels(pickerProviders).some((g) => g.provider.id === 'c'));
+
   const settingsIndex = require(settingsIndexFile);
   const missingIds = settingsIndex.SETTINGS_INDEX.filter(
     (entry) => !new RegExp('id="' + entry.id + '"').test(views['settingsA-' + entry.section] || '')

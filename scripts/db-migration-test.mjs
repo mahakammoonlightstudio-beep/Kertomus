@@ -149,7 +149,7 @@ const backups = (dir) => fs.readdirSync(dir).filter((f) => f.endsWith('.bak'));
   const dir = dirFor('fresh');
   const file = path.join(dir, 'fresh.db');
   await initDb(dir, 'fresh.db');
-  check('fresh: schema version stamped', getSchemaVersion() === SCHEMA_VERSION && SCHEMA_VERSION === 14, `got ${getSchemaVersion()}`);
+  check('fresh: schema version stamped', getSchemaVersion() === SCHEMA_VERSION && SCHEMA_VERSION === 18, `got ${getSchemaVersion()}`);
   check('fresh: library header reader agrees', readSchemaVersionFile(file) === SCHEMA_VERSION, String(readSchemaVersionFile(file)));
   check('fresh: no backup is created', !fs.existsSync(`${file}.v0.bak`));
   check('fresh: chat file table and stats exist', db('dbStats').chatFiles === 0 && db('dbStats').chatFileBytes === 0);
@@ -157,6 +157,21 @@ const backups = (dir) => fs.readdirSync(dir).filter((f) => f.endsWith('.bak'));
   const chatFolder = db('createFolder', { name: 'Chat folder', project_id: null });
   check('fresh: folders belong to a workspace', agentFolder.workspace === 'agent' && chatFolder.workspace === 'chat',
     `${agentFolder.workspace}/${chatFolder.workspace}`);
+  const categoryChat = db('createChat', { title: 'Category chat' });
+  check('fresh: a new chat starts with no mode', categoryChat.chat_mode === null);
+  check('fresh: a new chat inherits categories (NULL override)', categoryChat.tool_categories === null);
+  const categorySet = db('updateChat', { id: categoryChat.id, tool_categories: ['notes', 'mcp'] });
+  check('fresh: a chat stores its category override as JSON', categorySet.tool_categories === '["notes","mcp"]', categorySet.tool_categories);
+  const categoryCleared = db('updateChat', { id: categoryChat.id, tool_categories: null });
+  check('fresh: NULL clears back to desk defaults', categoryCleared.tool_categories === null);
+  const modeSet = db('updateChat', { id: categoryChat.id, chat_mode: 'plan' });
+  check('fresh: a chat can opt into a mode', modeSet.chat_mode === 'plan');
+  const modeCleared = db('updateChat', { id: categoryChat.id, chat_mode: null });
+  check('fresh: a chat can return to no mode', modeCleared.chat_mode === null);
+  const modeMessage = db('addMessage', { chatId: categoryChat.id, role: 'assistant', content: 'Plan it', mode: 'plan' });
+  check('fresh: an assistant reply remembers its mode', modeMessage.mode === 'plan');
+  const plainMessage = db('addMessage', { chatId: categoryChat.id, role: 'assistant', content: 'Plain reply', mode: null });
+  check('fresh: a plain reply stores NULL mode', plainMessage.mode === null);
   closeDb();
   const shape = inspect(file);
   check('fresh: v4-v7 columns present', shape.columns.skills?.includes('description')
@@ -171,8 +186,11 @@ const backups = (dir) => fs.readdirSync(dir).filter((f) => f.endsWith('.bak'));
     && shape.columns.messages?.includes('parent_id')
     && shape.columns.skills?.includes('category')
     && shape.columns.mcp_servers?.includes('env'));
+  check('fresh: per-chat tool categories column exists', shape.columns.chats?.includes('tool_categories'));
+  check('fresh: replies carry a mode column', shape.columns.messages?.includes('mode'));
   check('fresh: message_files table + indexes exist', shape.tables.includes('message_files'));
   check('fresh: text_dump table exists', shape.tables.includes('text_dump'));
+  check('fresh: notes table exists', shape.tables.includes('notes'));
 
   // ---- Text Dump: displace, restore, conflict, delete ----
   await initDb(dir, 'fresh.db');

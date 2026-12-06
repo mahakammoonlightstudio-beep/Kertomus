@@ -2,6 +2,75 @@
 
 All notable changes to Kertomus are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.3.5] — 2026-12-06
+
+> The project-studio and planning-notes edition. A book gets a face before the
+> first sentence, the Story Bible learns to read Markdown and moves into Writing,
+> and Chat gets its own note-tool lane so plans survive the conversation.
+
+### Added
+- **Continue Writing.** The shelf and Home now open on the page that moved last: the latest chapter of the latest written book, not the newest empty project. One click lands on that exact chapter.
+- **A first-run checklist.** Home shows three local steps — connect a model, start a book, write the first chapter — checked from live state and dismissible without an account or telemetry.
+- **Empty pages with a next step.** Notes, Chapters, the Bible list and a project-less Flow board now share one empty-state shape with a primary action and an alternate route, instead of a dead end.
+- **Project studio.** New Project is now a real dialog: title, genre, work type, content rating, planned chapters, planned words, a tagline, a premise and a cover image. The dialog shows a live cover preview, a format switch and a chapter stepper; the outline stays optional.
+- **Covers that stay in the library.** A chosen PNG/JPG/WebP is validated by its magic bytes, capped, downscaled in the renderer and stored as a small data URL on the project row. No path can go stale and the library stays one portable file. A project without a cover gets a deterministic cloth-binding cover instead of a grey placeholder.
+- **A project page, not a form.** Projects lists every book as a cover row, then opens the selected book as a cover, genre/format/rating labels, tagline, chapter and word progress, and actions to write, open the bible, open chapters, start a chat or export. Editing the details lives below, including change/remove cover.
+- **A shelf with faces.** Writing's shelf cards show the cover, genre, chapter/word counts and a target progress bar, with a small colophon under the grid.
+- **Story Bible Markdown.** Bible entries gain a Write/Preview switch: Preview renders headings, lists, quotes, tables, code and links with the same sanitizer and link hardening as chat. Attached reference files open in the shared preview modal, so a `.md` file renders as a document and `.txt`/other text stays monospaced; chips carry an MD/TXT/DOC badge.
+- **The bible beside the page.** Writing mode's left rail now has **Chapters** and **Bible** tabs. The bible tab searches and filters by kind, reads an entry as Markdown, edits it in place, opens the full Story Bible, inserts a `[[Entry]]` reference at the caret, and sends the open entry to the AI editor as system context (shown as a removable chip).
+- **Import in the rail.** The Bible rail has its own **Import** button. Markdown sections, plain TXT, JSON and CSV files open the same preview as the full Story Bible page, name their source files, skip titles the novel already has and write the rest into the open book without leaving the manuscript.
+- **Writing polish.** The board header shows genre, format, word count, reading time and chapter/word target bars; the footer has an inline chapter status; **Focus** hides both side panels and the app rail, and exits with Esc; chapter rows carry a status dot.
+- **Project metadata in SQLite.** Schema 16 adds `genre`, `target_chapters`, `target_words` and `cover` to `projects`, with 0/'' defaults for existing rows.
+- **A searchable model picker, grouped by API key.** Chat, Agent, Writing and Story Agent share one picker: typing filters models, and every enabled provider keeps its own section so two keys never become one mixed list. The default-model picker in Settings → Models uses the same search.
+- **General and Support settings.** Settings now includes a General page for language, interface scale, density and radius, plus a live studio snapshot. A separate Support page gathers the guide, troubleshooting, keyboard shortcuts, feedback address, donations and the local-first privacy note; About keeps the version, licence, data path and credential-vault facts.
+- **A complete Chat Behavior page.** Voice, reply room, reasoning, memory, web research and composer habits each have their own card. Two real preferences join it: **Enter sends** (off makes Enter a newline and Ctrl+Enter send) and **Show draft estimate** for the token/word hint under the composer.
+- **A sidebar you can close.** The rail has a close control and `Ctrl+B`; a focus toolbar takes its place with **Show sidebar**, **New Chat** in Chat/Agent, and **New novel/New Project** in Writing. The rail closes without changing the current desk; the focus toolbar's reveal control and `Ctrl+B` bring it back.
+- **Writing Stats with a little more presence.** The page opens with a total-words sparkline for the last 14 days, a circular daily-goal ring, a labelled 90-day activity grid, and project rows with book marks, live counts and project streaks.
+
+### Changed
+- **Languages leave beta.** The language picker no longer appends “beta” to Japanese, Pirate English, 1700s English, Spanish or Hindi, and the Appearance beta notice is gone. The new project studio, writing rail, focus controls and Markdown reading are translated across the shipped locales; a rare untranslated advanced label continues to fall back to English without a badge.
+- **The writing page reads like a page.** The manuscript is set in a serif face on a warm sheet with a wider measure, and project metadata sits above it instead of a generic “Writing” heading.
+- **What's New and the README** describe the project studio, the reading bible and the language graduation; the install assets are named `Kertomus-1.3.5-*`.
+
+### Fixed
+- **A missing cover no longer leaves a hole.** Generated covers are deterministic per title, so the same book keeps the same cloth and initials on the shelf, in the picker and on the project page.
+- **Unsafe cover files are refused.** The image picker only accepts granted paths, real raster magic bytes and files under 5 MB; the renderer never receives a filesystem path to embed.
+- **The bible no longer pulls you out of the draft.** Reading, searching, editing and importing entries happens in Writing's left rail; only “Open in Story Bible” leaves the desk.
+
+### Planning notes and Chat isolation
+
+> Chat gets its own lane — two note tools instead of the Agent loop — and the
+> plans and brainstorms it produces become notes that Agent and Writing read
+> before they work.
+
+#### Added
+- **Planning notes.** A new **Notes** page keeps the Plan and Brainstorm replies from Chat as editable notes. Each note has a kind, a title, a project and a prompt toggle, and can be created by hand as well. A note outlives the chat it came from.
+- **Chat's own tool lane.** When tool calling is on, Chat advertises only `save_note` and `read_notes`; the Web switch adds `web_search` and `web_fetch` without bringing the rest back. The main process refuses every other tool name, so a hallucinated `create_story_entry` cannot write from Chat even though it was never offered.
+- **Tool calling is opt-in per desk, with categories per chat.** Chat and Agent each have their own switch, both off by default. Settings → Chat Behavior sets the default category list for new chats, and each chat's **Tools** menu can override it or reset to the desk defaults. Categories include planning notes, story bible, chapters, projects, memory, modes and skills, Web and MCP; only the enabled ones are advertised to the model and accepted by the main process. The menu shows a live category summary; each desk has a **Reset defaults** button in Settings, and the active chat's override can be reset there too. **Web research** turns its desk on automatically because search and fetch are themselves tools.
+- **Modes are a menu, off by default.** Chat offers Plan and Brainstorm; Agent adds Write and Edit. A reply written in a mode carries a coloured transcript divider, while a reply with no mode stays plain. The Agent can switch a mode on and move between modes itself as the task changes. Tool and web-research logs now sit below the reply in a separate Activity dock, and a live thinking trace has an elapsed timer, pulsing orb and animated status.
+- **Notes in Agent and Writing.** Notes marked **Use in Agent & Writing** ride in those desks' system prompts as a bounded 8,000-character block, with a truncation marker when a note does not fit. The block says explicitly that notes guide the work but are not story canon.
+- **Automatic capture that can be overridden.** A successful Plan/Brainstorm reply updates that chat's running note. Editing the note in the Notes page turns it into a manual note that auto-capture never overwrites, and a structured note written by the model through `save_note` wins over the plain reply.
+- **Chat ↔ Notes links.** Every note remembers the chat that wrote it. The note button in the chat header counts that conversation's notes and opens Notes filtered to it; a linked note offers **Open chat** to return to the exact session, and a note created while filtered joins that chat. Deleting a chat detaches its notes instead of deleting the plan.
+- **Save any reply.** Every assistant reply in Chat has a **Save to Notes** action. It opens a small dialog with the extracted title, the note kind and a preview of the body, and stores the whole reply as a new manual note linked to that chat. It never touches the running Plan/Brainstorm note, and later replies never overwrite it.
+- **Notes export and import.** **Export JSON** writes a versioned, re-importable bundle; **Export Markdown** writes one readable document. **Import** accepts a bundle, a bare array, or a Markdown file — either this app's own export or plain Markdown, which becomes a single plan note titled by its H1 (or the file name). It de-duplicates against the library and within the file, caps titles, bodies and count, and reports what it skipped. A chat filter scopes the export.
+
+#### Changed
+- **Schema 15 adds the `notes` table.** Existing libraries migrate through the usual ordered runner, taking the `.v14.bak` backup and the pre-migration Time Machine snapshot first. Chats, chapters, keys and snapshots are not rewritten.
+- **Schema 17 adds per-chat tool categories.** `chats.tool_categories` stores a JSON override or NULL to inherit the desk default, so a category choice survives a restart without rewriting other chats. The migration takes the usual `.v16.bak` backup and Time Machine snapshot first.
+- **Schema 18 adds per-reply modes.** `messages.mode` stores the mode a reply was written in for its transcript divider, and the migration clears the old implicit `write` default on chats so modes start off. It takes the usual `.v17.bak` backup and Time Machine snapshot first.
+- **The hidden tools switch became two visible choices.** Tool calling used to be forced on in both desks. It is now an explicit opt-in per desk, with master switches and real category grids in Settings and the composer. Chat still stays inside its note lane when enabled; Agent gets only the categories it was granted, and an individual chat can keep its own category override.
+- **Release surfaces describe this build.** What's New, the About note, the README install table, the English and Indonesian landing pages, SECURITY, the plugin API note and the release-key example now point at 1.3.5. Install assets are named `Kertomus-1.3.5-*`.
+- **A shorter changelog jump.** The compare link now runs from v1.3.1 to v1.3.5.
+
+#### Fixed
+- **The rail fell back to Chat.** Flow and shared pages (Notes, Stats, Guide, a project) are not Chat screens, but the sidebar derived its workspace from the route and defaulted to Chat. Flow lost its own nav entry and Agent sessions were replaced by Chat's. The rail now remembers the desk, treats Flow and Story Agent as Agent pages, and keeps the desk a shared page was opened from; Home still shows Chat.
+- **Ask AI took story work to Chat.** Story Bible, Chapters, Flow and Stats handed their prompts to Chat, which no longer has story or chapter tools, and pulled the user out of the page. Those actions now open the Agent desk — reusing the active Agent session or starting one — where the tools they ask for exist.
+- **The Chat tool leak.** Chat inherited the Agent tool list whenever the global tools setting was on, so a plain conversation could create projects and chapters. Tool definitions and execution are now scoped by workspace, with a second check in the main process.
+- **Stale version strings.** Anything that still fell back to `1.3.1` — MCP, the HTTP user agent, About and the website — now reports the running release.
+- **Documentation drift.** No release document still calls 1.3.1 the current build.
+
+> The seventh shelf remains unlisted. Some plans are better kept.
+
 ## [1.3.1] — 2026-11-16
 
 > The Kertomus edition: a new name and mark, three real desks, two signature
@@ -277,6 +346,7 @@ Initial public release. A local-first AI chat and story-writing studio for Windo
 - Markdown rendering during streaming is throttled to animation frames.
 - Database persistence debounced to 1200 ms; DevTools no longer open automatically in development (opt-in with `OPENPLOT_DEVTOOLS=1`).
 
+[1.3.5]: https://github.com/mahakammoonlightstudio-beep/Kertomus/compare/v1.3.1...v1.3.5
 [1.3.1]: https://github.com/mahakammoonlightstudio-beep/Kertomus/compare/v1.3.0...v1.3.1
 [1.3.0]: https://github.com/mahakammoonlightstudio-beep/Kertomus/compare/v1.2.5...v1.3.0
 [1.2.5]: https://github.com/mahakammoonlightstudio-beep/Kertomus/compare/v1.2.3...v1.2.5

@@ -1,11 +1,13 @@
 import { useEffect, useRef } from 'react';
 import { Icon } from '../Icons';
+import { useT } from '../../i18nReact';
 import { hardenLinks } from '../../markdown';
 import { hydrateRemoteImages } from '../../lib/remoteImages';
 import type { ToolStep } from '../../lib/toolProgress';
-import { ThinkingBlock } from './MessageBubble';
+import { ThinkingBlock, ModeSeparator } from './MessageBubble';
 import { ToolLog } from './ToolLog';
 import { SearchLog, isWebTool } from './SearchLog';
+import type { ChatMode } from '../../lib/prompt';
 
 /**
  * The reply that is landing right now. Kept out of ChatView so the transcript
@@ -15,17 +17,20 @@ import { SearchLog, isWebTool } from './SearchLog';
  * Web research is split out of the agent panel: two boxes, each with one job.
  */
 export function StreamingBubble({
-  streaming, html, text, think, tools, steps, thinkingDisplay
+  streaming, html, text, think, mode, tools, steps, thinkingDisplay
 }: {
   streaming: boolean;
   /** Throttled HTML of the streamed text (re-parsed once per frame). */
   html: string;
   text: string;
   think: string;
+  /** Mode attached to this run; null = plain chat, no divider. */
+  mode?: ChatMode | null;
   tools: string[];
   steps: ToolStep[];
   thinkingDisplay?: 'auto' | 'expanded' | 'collapsed';
 }) {
+  const t = useT();
   const contentRef = useRef<HTMLDivElement>(null);
   // A reply is clickable while it streams — links get the same treatment as a
   // finished message, not only after it lands.
@@ -47,12 +52,18 @@ export function StreamingBubble({
     <div className="msg assistant streaming">
       <div className="avatar"><Icon name="quill" size={15} /></div>
       <div className="bubble">
+        <ModeSeparator mode={mode} live />
         {think && <ThinkingBlock text={think} live display={thinkingDisplay} />}
-        {showSearch && <SearchLog names={webNames} steps={webSteps} live />}
-        {showTools && <ToolLog tools={otherNames} steps={otherSteps} live />}
         {text
           ? <div className="content" ref={contentRef} dangerouslySetInnerHTML={{ __html: html }} />
           : <div className="typing-dots"><span /><span /><span /></div>}
+        {(showSearch || showTools) && (
+          <div className="ai-activity live">
+            <div className="ai-activity-label"><Icon name="bolt" size={10} /> {t('tools.activity')}</div>
+            {showSearch && <SearchLog names={webNames} steps={webSteps} live />}
+            {showTools && <ToolLog tools={otherNames} steps={otherSteps} live />}
+          </div>
+        )}
       </div>
     </div>
   );

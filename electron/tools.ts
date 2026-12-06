@@ -7,6 +7,8 @@ export interface ToolCall { name: string; input: any; id?: string }
 // ---------- Tool definitions (provider-agnostic) ----------
 
 const TOOL_DEFS = [
+  { name: 'save_note', description: 'Save or update the planning note for this Chat (v1.3.5). Use it when a plan or brainstorm is worth keeping: the note is stored in Notes and can be read by Agent and Writing. Replaces the note for this chat and kind.', input_schema: { type: 'object', properties: { kind: { type: 'string', enum: ['plan', 'brainstorm'] }, title: { type: 'string', description: 'Short title; defaults to Untitled note' }, content: { type: 'string', description: 'The complete note text to keep' }, projectId: { type: 'string', description: 'Optional project id; omit to use the active project' } }, required: ['kind', 'content'] } },
+  { name: 'read_notes', description: 'Read the planning notes saved from Chat: brainstorm options and plans, with their titles and full text. Use before planning, or when the user refers to an earlier plan. Notes marked included also arrive automatically in the Agent and Writing system prompts.', input_schema: { type: 'object', properties: { kind: { type: 'string', enum: ['plan', 'brainstorm'], description: 'Optional filter' }, projectId: { type: 'string', description: 'Optional project id; omit to use the active project' } } } },
   { name: 'save_memory', description: 'Save a durable memory/fact about the user or their story project for future chats. Use for stated preferences, world rules, decisions.', input_schema: { type: 'object', properties: { content: { type: 'string', description: 'The fact to remember' } }, required: ['content'] } },
   { name: 'list_memories', description: 'List all saved memories.', input_schema: { type: 'object', properties: {} } },
   { name: 'create_story_entry', description: 'Create a story bible entry. kind: world | location | character | item | lore.', input_schema: { type: 'object', properties: { kind: { type: 'string', enum: ['world', 'location', 'character', 'item', 'lore'] }, title: { type: 'string' }, content: { type: 'string' }, tags: { type: 'array', items: { type: 'string' } }, projectId: { type: 'string', description: 'Optional project id; omit to use the active project' } }, required: ['kind', 'title', 'content'] } },
@@ -32,21 +34,80 @@ const TOOL_DEFS = [
   { name: 'web_fetch', description: 'Read one web page (http/https) as readable text: title, final url and the page text with markup removed. Use it to verify a fact, read the article behind a search result, or check a public page the user linked. Works without any API key. Text is capped at 20000 characters.', input_schema: { type: 'object', properties: { url: { type: 'string', description: 'Full http(s) URL' } }, required: ['url'] } }
 ];
 
+const NOTE_TOOL_NAMES = new Set(['save_note', 'read_notes']);
+const WEB_TOOL_NAMES = new Set(['web_search', 'web_fetch']);
+
 /**
- * What the provider is told it can call: the built-in tools plus every tool of
- * a connected MCP server (empty when none is configured, so nothing changes for
- * users who never enable one).
+ * What the provider is told it can call.
+ *
+ * Chat is deliberately isolated from the Agent tool loop (v1.3.5): it gets the
+ * note tools, plus web research only when the Web switch is on. Agent gets the
+ * categories the renderer resolved into `allowedTools`; omitting that field is
+ * the legacy "full registry" path used by older callers/tests. Web stays gated
+ * by its own switch in both desks, and MCP only ships when its category is on.
  */
-export function toolDefsForApi(): any[] {
-  return [...TOOL_DEFS, ...mcpToolDefs()];
+export function toolDefsForApi(opts: {
+  scope?: 'chat' | 'agent';
+  web?: boolean;
+  allowedTools?: string[];
+  allowMcp?: boolean;
+} = {}): any[] {
+  const allowed = opts.allowedTools ? new Set(opts.allowedTools) : null;
+  let defs = TOOL_DEFS.filter((t) => {
+    if (allowed && !allowed.has(t.name)) return false;
+    if (WEB_TOOL_NAMES.has(t.name) && opts.web !== true) return false;
+    return true;
+  });
+  if (opts.scope === 'chat') {
+    defs = defs.filter((t) => NOTE_TOOL_NAMES.has(t.name)
+      || (opts.web === true && WEB_TOOL_NAMES.has(t.name)));
+    return defs;
+  }
+  if (opts.allowMcp === false) return defs;
+  return [...defs, ...mcpToolDefs()];
+}
+
+export interface ToolContext {
+  projectId?: string | null;
+  chatId?: string | null;
+  /** Chat may only use note tools (+ web when enabled); Agent may use all. */
+  toolScope?: 'chat' | 'agent';
+  webSearch?: boolean;
+  /** Resolved category names. Missing means legacy/full access. */
+  allowedTools?: string[];
+  /** False blocks every mcp__* tool even when the model names one. */
+  allowMcp?: boolean;
+}
+
+function toolAllowedInChat(name: string, webSearch?: boolean): boolean {
+  return NOTE_TOOL_NAMES.has(name) || (webSearch === true && WEB_TOOL_NAMES.has(name));
 }
 
 /**
  * Dispatch a tool call, async because MCP tools go over a pipe to another
  * process. Local tools keep the synchronous path, so the headless tool suite
- * and every existing caller are unaffected.
+ * and every existing caller are unaffected. In Chat the guard runs before
+ * dispatch: a hallucinated Agent tool is refused even though it was never
+ * advertised.
  */
-export async function executeToolCall(call: ToolCall, ctx: { projectId?: string | null; chatId?: string | null } = {}): Promise<string> {
+export async function executeToolCall(call: ToolCall, ctx: ToolContext = {}): Promise<string> {
+  const isMcpCall = isMcpToolName(call.name);
+  if (isMcpCall && ctx.allowMcp === false) {
+    return JSON.stringify({ error: `Tool "${call.name}" is disabled: the MCP category is off for this session.` });
+  }
+  if (!isMcpCall && ctx.allowedTools && !ctx.allowedTools.includes(call.name)) {
+    return JSON.stringify({ error: `Tool "${call.name}" is disabled by the current tool categories.` });
+  }
+  // Chat's note/web guard also covers a Web switch that is off. Agent has no
+  // scope guard, so enforce the same switch before a network call can happen.
+  if (ctx.toolScope === 'agent' && WEB_TOOL_NAMES.has(call.name) && ctx.webSearch !== true) {
+    return JSON.stringify({ error: `Tool "${call.name}" is disabled: Web research is off for this session.` });
+  }
+  if (ctx.toolScope === 'chat' && !toolAllowedInChat(call.name, ctx.webSearch)) {
+    return JSON.stringify({
+      error: `Tool "${call.name}" is not available in Chat. Chat only reads and saves planning notes; switch to Agent for story tools.`
+    });
+  }
   // Web tools hit the network, so they live on the async path next to MCP.
   if (call.name === 'web_search') return runWebSearch(call.input);
   if (call.name === 'web_fetch') return runWebFetch(call.input);
@@ -128,11 +189,52 @@ function findSkill(query: string): any | undefined {
 
 // ---------- Tool executor ----------
 
-export function executeTool(call: ToolCall, ctx: { projectId?: string | null; chatId?: string | null } = {}): string {
+export function executeTool(call: ToolCall, ctx: ToolContext = {}): string {
   const name = call.name;
   const input = call.input || {};
   try {
     switch (name) {
+      case 'save_note': {
+        const kind = input.kind === 'brainstorm' ? 'brainstorm' : input.kind === 'plan' ? 'plan' : '';
+        if (!kind) return JSON.stringify({ error: 'save_note needs kind: plan or brainstorm.' });
+        const content = String(input.content || '').trim();
+        if (!content) return JSON.stringify({ error: 'save_note needs content.' });
+        const projectId = input.projectId || ctx.projectId || null;
+        const row = handleDb('upsertNote', {
+          chatId: ctx.chatId || null,
+          projectId,
+          kind,
+          title: input.title || undefined,
+          content,
+          source: ctx.toolScope === 'agent' ? 'agent' : 'chat'
+        }) as any;
+        return JSON.stringify({
+          ok: true,
+          id: row?.id,
+          kind,
+          title: row?.title,
+          note: 'Saved to Notes. Agent and Writing read it automatically while it is included.'
+        });
+      }
+      case 'read_notes': {
+        const kind = input.kind === 'brainstorm' || input.kind === 'plan' ? String(input.kind) : undefined;
+        const projectId = input.projectId || ctx.projectId || null;
+        // Without a project, read only global notes rather than leaking another
+        // project's plans into this chat.
+        const rows = handleDb('listNotes', projectId ? { projectId, kind } : { kind, globalOnly: true }) as any[];
+        return JSON.stringify({
+          count: rows.length,
+          notes: rows.slice(0, 20).map((n: any) => ({
+            id: n.id,
+            kind: n.kind,
+            title: n.title,
+            included: Number(n.included) === 1,
+            updatedAt: n.updated_at,
+            content: String(n.content || '').slice(0, 12000),
+            truncated: String(n.content || '').length > 12000
+          }))
+        });
+      }
       case 'create_project': {
         const projectName = String(input.name || '').trim();
         if (!projectName) return JSON.stringify({ error: 'create_project needs a name.' });
