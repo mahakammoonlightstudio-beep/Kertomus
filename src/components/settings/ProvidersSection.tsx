@@ -7,6 +7,7 @@ import { useVerifyStore } from '../../verifyStore';
 import { ModelStatusBar } from '../ModelStatusBar';
 import { ModelCapabilityCard } from '../ModelCapabilityCard';
 import { SmartSetupCard } from './SmartSetupCard';
+import { isLocalEndpoint } from '../../lib/modelCaps';
 import type { Provider, ProviderPreset, PresetRefreshResult } from '../../types';
 
 // ---------------- Providers ----------------
@@ -130,7 +131,8 @@ export function ProvidersSection() {
       // The stored key never reaches the renderer; `local.apiKey` is only what
       // the user has typed here since the card mounted.
       apiKey: local.apiKey || '',
-      kind: local.kind
+      kind: local.kind,
+      local: local.local
     };
   })), [providers]);
 
@@ -144,7 +146,8 @@ export function ProvidersSection() {
       baseUrl: 'https://api.openai.com/v1',
       apiKey: '',
       models: [],
-      kind: 'auto'
+      kind: 'auto',
+      local: false
     });
     await useData.getState().load();
   }
@@ -159,7 +162,7 @@ export function ProvidersSection() {
       id: p.id, name: p.name, baseUrl: p.baseUrl.trim(),
       apiKey: p.apiKey && p.apiKey.trim() ? p.apiKey : null,
       enabled: p.enabled === true || p.enabled === 1, models: Array.isArray(p.models) ? p.models : [],
-      kind: (p as any).kind || 'auto'
+      kind: (p as any).kind || 'auto', local: !!p.local
     });
     await useData.getState().load();
     return true;
@@ -175,7 +178,7 @@ export function ProvidersSection() {
         // null means "keep the stored key" — an empty string would wipe it.
       id: p.id, name: p.name, baseUrl: p.baseUrl.trim(),
       apiKey: p.apiKey && p.apiKey.trim() ? p.apiKey : null,
-        enabled: p.enabled === true || p.enabled === 1, models: res.data, kind: (p as any).kind || 'auto'
+        enabled: p.enabled === true || p.enabled === 1, models: res.data, kind: (p as any).kind || 'auto', local: !!p.local
       });
       await useData.getState().load();
       ui.toast(`${t('providers.testOk')} — ${res.data.length} models`, 'ok');
@@ -196,7 +199,10 @@ export function ProvidersSection() {
     if (!pr) return;
     await dbCall('createProvider', {
       name: pr.name, baseUrl: pr.baseUrl, apiKey: '',
-      models: pr.models.map((m) => m.id), kind: pr.kind
+      models: pr.models.map((m) => m.id), kind: pr.kind,
+      // Presets that point at loopback/LAN are local automatically; a preset
+      // behind a public tunnel can still be marked by hand afterwards.
+      local: isLocalEndpoint(pr.baseUrl)
     });
     await useData.getState().load();
     ui.toast(`${pr.name} — ${pr.needsKey ? t('providers.presetKeyNeeded') : t('providers.presetLocal')}`, 'ok');
@@ -320,6 +326,13 @@ export function ProvidersSection() {
             </button>
             <button className="small danger" onClick={() => remove(p.id)}><Icon name="trash" size={13} /></button>
           </div>
+          <div className={`provider-lane ${p.local ? 'is-local' : 'is-api'}`} data-testid="provider-lane" title={t('providers.laneHint')}>
+            <span className="pl-label">{t('providers.promptLane')}</span>
+            <span className="pl-value">
+              <Icon name={p.local ? 'cpu' : 'bolt'} size={11} />
+              {p.local ? t('providers.laneLocal') : t('providers.laneApi')}
+            </span>
+          </div>
           <div className="grid">
             <div>
               <label>{t('providers.baseUrl')}</label>
@@ -343,6 +356,18 @@ export function ProvidersSection() {
                 <option value="openai">{t('providers.kind.openai')}</option>
                 <option value="anthropic">{t('providers.kind.anthropic')}</option>
               </select>
+            </div>
+            <div className="full">
+              <label className="toggle" style={{ marginTop: 4 }}>
+                <input
+                  data-testid="provider-local"
+                  type="checkbox"
+                  checked={!!p.local}
+                  onChange={(e) => setList((ls) => ls.map((x) => (x.id === p.id ? { ...x, local: e.target.checked } : x)))}
+                />
+                <Icon name="cpu" size={13} /> {t('providers.local')}
+              </label>
+              <div className="hint">{t('providers.localHint')}</div>
             </div>
           </div>
           <KeyValidation provider={p} onBefore={() => persist(p)} />
@@ -371,7 +396,7 @@ export function ProvidersSection() {
               onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addManualModel(p); } }}
             />
             <button className="small" onClick={() => addManualModel(p)}><Icon name="plus" size={13} /></button>
-            <button className="small" onClick={() => persist(p)}><Icon name="check" size={13} /> {t('toast.saved')}</button>
+            <button className="small" data-testid="provider-save" onClick={() => persist(p)}><Icon name="check" size={13} /> {t('toast.saved')}</button>
           </div>
         </div>
       ))}

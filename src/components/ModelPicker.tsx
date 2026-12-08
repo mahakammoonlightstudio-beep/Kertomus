@@ -4,6 +4,7 @@ import type { Provider } from '../types';
 import { Popover } from './Ui';
 import { Icon } from './Icons';
 import { groupModelCount, groupModels } from '../lib/modelGroups';
+import { isLocalEndpoint } from '../lib/modelCaps';
 
 /**
  * One model picker for every desk. It searches as you type and keeps each
@@ -130,6 +131,11 @@ export function ModelPicker({
                 <div className="mp-provider-head">
                   <span className="mp-dot" aria-hidden="true" />
                   <span className="mp-provider-name">{provider.name}</span>
+                  {isLocalEndpoint(provider.baseUrl, provider.local) && (
+                    <span className="mp-local" data-testid="model-picker-local" title={t('providers.localHint')}>
+                      <Icon name="cpu" size={9} /> {t('chat.localBadge')}
+                    </span>
+                  )}
                   <span className="mp-provider-count">
                     {t(models.length === 1 ? 'model.providerOne' : 'model.providerModels').replace('{n}', String(models.length))}
                   </span>

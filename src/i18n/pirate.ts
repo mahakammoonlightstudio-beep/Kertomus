@@ -593,6 +593,14 @@ export const pirate: Record<string, string> = {
   'providers.name': 'Name',
   'providers.baseUrl': 'Base URL (usually ends in /v1)',
   'providers.apiKey': 'API key',
+  'providers.local': 'Local model ship',
+  'providers.localHint': 'Mark a server ye run yerself (a remote Ollama, a tunnel, or a LAN box behind a domain): it gets the lean Local AI prompt and reasoning controls. Leave it off for cloud APIs.',
+  'providers.promptLane': 'Prompt course',
+  'providers.laneApi': 'API AI · full prompt',
+  'providers.laneLocal': 'Local AI · lean prompt',
+  'providers.laneHint': 'Which agent.md course every yarn on this provider sails.',
+  'chat.localBadge': 'Local',
+  'chat.localBadgeHint': 'Local model ship · Prompt course: {lane}. Thinkin’ follows the Thinking switch.',
   'providers.fetch': 'Fetch models',
   'providers.delete': 'Delete provider',
   'providers.test': 'Save and test',
@@ -745,5 +753,13 @@ export const pirate: Record<string, string> = {
   'empty.chaptersTitle': 'A blank manuscript',
   'empty.chaptersSub': 'Every book starts with one page. Make the first chapter and begin.',
   'empty.flowTitle': 'The board needs a book',
-  'empty.flowSub': 'Story Flow lives inside a project. Make a book first, then chart its three acts.'
+  'empty.flowSub': 'Story Flow lives inside a project. Make a book first, then chart its three acts.',
+
+  // ---- Local AI (v1.3.6) ----
+  'agentmd.modeApi': 'API AI',
+  'agentmd.modeLocal': 'Local AI',
+  'agentmd.localSub': 'A shorter prompt for local models, used automatically when the chosen provider points at localhost, yer LAN, or be marked as a local host.',
+  'agentmd.localHint': 'Local servers count every word as a prompt token. This file replaces the API prompt for local providers and providers ye marked as local — keep it tight. Empty means no agent.md is sent locally.',
+  'think.localIgnored': 'This local server still reasoned though Thinking be off. Update Ollama (or yer local server) to a build with reasoning control, or pick a model that keeps its trap shut.',
+  'think.dismiss': 'Dismiss'
 };

@@ -146,6 +146,27 @@ async function main() {
   check('tool result present in round 2', ti >= 0);
   check('assistant BEFORE tool result (OpenAI API order)', ai >= 0 && ti >= 0 && ai < ti, `assistant@${ai}, tool@${ti}`);
   check('tool result carries tool_call_id', ti >= 0 && r2[ti].tool_call_id === 'call_1');
+
+  // Ollama / llama.cpp build a tool-call grammar from function.parameters and
+  // reject the whole request when it is missing ("JSON schema error at #:
+  // properties must be an object"). The old body sent input_schema instead.
+  const sentTools = seenRequestBodies[0]?.tools || [];
+  check('tools carry function.parameters with an object properties map',
+    sentTools.length > 0 && sentTools.every((t) =>
+      t.function?.parameters?.type === 'object'
+      && t.function.parameters.properties
+      && typeof t.function.parameters.properties === 'object'),
+    JSON.stringify(sentTools.slice(0, 2)));
+  check('tools never send the Anthropic-only input_schema field',
+    sentTools.every((t) => !('input_schema' in (t.function || {}))));
+  const zeroArg = sentTools.find((t) => t.function?.name === 'list_projects');
+  check('zero-argument tool has an explicit empty object schema',
+    !!zeroArg
+    && zeroArg.function?.parameters?.type === 'object'
+    && !!zeroArg.function.parameters.properties
+    && Object.keys(zeroArg.function.parameters.properties).length === 0,
+    JSON.stringify(zeroArg?.function?.parameters));
+
   // memory actually saved through the tool → db
   console.log('\n[3] abort');
   seenRequestBodies.length = 0;

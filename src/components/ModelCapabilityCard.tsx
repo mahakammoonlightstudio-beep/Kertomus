@@ -111,6 +111,7 @@ export function ModelCapabilityCard({
     model,
     kind: provider.kind || 'auto',
     baseUrl: provider.baseUrl,
+    local: provider.local,
     record,
     override: settings.modelOverrides[key],
     defaultMaxTokens: settings.maxTokens,

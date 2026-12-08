@@ -11,6 +11,22 @@
  * also means a stale store can never leak into a prompt mid-generation.
  */
 import { buildAttachmentPrompt, type AttachmentLike } from './chatFiles';
+import { isLocalEndpoint } from './modelCaps';
+
+/**
+ * Pick the agent.md lane for a provider. Local model hosts get the lean file;
+ * cloud endpoints keep the full one. A provider explicitly marked local counts
+ * even when its Base URL is public (a tunnel or a remote Ollama box). Empty
+ * text means "send no agent.md".
+ */
+export function pickAgentMd(
+  agentMd?: string | null,
+  agentMdLocal?: string | null,
+  baseUrl?: string | null,
+  local?: boolean | number
+): string {
+  return (isLocalEndpoint(baseUrl || undefined, local) ? agentMdLocal : agentMd) || '';
+}
 
 export const SKILLS_BLOCK_CHARS = 12_000;
 /** Cap for the whole Story Bible context block (agent mode reads it live). */

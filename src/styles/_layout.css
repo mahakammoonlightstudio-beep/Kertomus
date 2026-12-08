@@ -383,6 +383,17 @@
 .provider-card input { width: 100%; }
 .provider-card .head input[type='checkbox'] { width: auto; flex: 0 0 auto; margin: 0; }
 .provider-card .head input:not([type='checkbox']) { flex: 1; min-width: 0; width: auto; }
+.provider-lane { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: -2px 0 10px; font-size: 11.5px; color: var(--text-faint); }
+.provider-lane .pl-label { font-size: 10px; letter-spacing: 0.06em; text-transform: uppercase; }
+.provider-lane .pl-value {
+  display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px;
+  border: 1px solid var(--border); border-radius: 999px; color: var(--text-dim);
+}
+.provider-lane.is-local .pl-value {
+  color: var(--ok);
+  border-color: color-mix(in srgb, var(--ok) 45%, var(--border));
+  background: color-mix(in srgb, var(--ok) 8%, transparent);
+}
 .model-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .model-tag { display: inline-flex; align-items: center; gap: 6px; font-family: var(--mono); font-size: 11px; background: var(--bg); border: 1px solid var(--border); border-radius: 14px; padding: 3px 10px; }
 .model-tag button { border: none; background: none; color: var(--text-faint); padding: 0 2px; cursor: pointer; }
@@ -423,6 +434,29 @@
 .agentmd-dirty {
   font-size: 10px; text-transform: uppercase; letter-spacing: 0.5px;
   color: var(--warn); border: 1px solid var(--warn); border-radius: 999px; padding: 1px 7px;
+}
+
+/* Local AI (v1.3.6): a second, leaner agent.md lane and the notice shown when
+   a local server ignores Thinking off. */
+.agentmd-tabs { display: flex; gap: 6px; margin: 10px 0 12px; flex-wrap: wrap; }
+.agentmd-tabs button {
+  display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px;
+  font-size: 12px; border: 1px solid var(--border); border-radius: 999px;
+  background: transparent; color: var(--text-faint); cursor: pointer;
+}
+.agentmd-tabs button:hover { color: var(--text); }
+.agentmd-tabs button.active { color: var(--text); border-color: var(--accent); background: var(--bg-hover); }
+
+.local-think-note {
+  display: flex; align-items: flex-start; gap: 8px; flex-shrink: 0;
+  margin: 8px 18px 4px; padding: 8px 10px;
+  border: 1px solid var(--warn); border-radius: 8px; background: var(--bg-panel-2);
+  font-size: 12px; line-height: 1.45;
+}
+.local-think-note > svg { flex: 0 0 auto; margin-top: 1px; color: var(--warn); }
+.local-think-note > span { flex: 1; }
+.local-think-note > button {
+  flex: 0 0 auto; padding: 0 2px; border: 0; background: transparent; color: var(--text-faint); cursor: pointer;
 }
 
 /* Lazy-route skeleton: matches the page chrome so a first visit does not jump. */

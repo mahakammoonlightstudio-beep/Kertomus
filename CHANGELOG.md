@@ -2,6 +2,25 @@
 
 All notable changes to Kertomus are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.3.6] — 2026-12-08
+
+> The local-reasoning edition. Turning thinking off now reaches Ollama and
+> every other local server, so a short prompt stops paying for a hidden
+> minute of reasoning.
+
+### Added
+- **Local AI has its own agent.md.** Settings → agent.md now has two lanes, **API AI** and **Local AI**. A provider whose Base URL is loopback or on the LAN automatically uses the Local AI file, which ships with a lean prompt (a fraction of the cloud text) covering priorities, tool honesty and prose rules. The two lanes keep independent drafts, save and restore separately, and the context meter reflects the prompt that will actually be sent. Leaving the local file empty sends no agent.md to local providers instead of silently falling back.
+- **Remote model hosts can be marked local.** A new **Local model host** switch on each provider applies the lean Local AI prompt and the `reasoning_effort` controls even when the Base URL is public — a tunnel, a domain in front of a home box, or a remote Ollama. Schema 19 adds `providers.local`; existing providers default to off, and loopback/LAN detection still works without the flag.
+- **Local at a glance.** Chat shows a **Local** badge beside the model whenever the active provider is a local host, with the active agent.md lane in its tooltip; the model picker marks every local provider in its group header, and every provider card names the lane it sends — **API AI · full prompt** or **Local AI · lean prompt** — so the choice is visible before a message is written.
+- **agent.md API v3.** The cloud lane gets a new default: evidence before assertion, context economy, canon tools, memory policy, research citations and the rating contract. The upgrade replaces **only** an exact v1 or v2 shipped default; a user-edited prompt, a deliberately empty API lane, and the Local AI file are left byte-for-byte untouched, with one notice when the default moves on.
+- **A notice when a local server ignores Thinking off.** If Ollama or another local server streams reasoning after the switch was turned off, the chat shows a dismissible note explaining that the server may predate reasoning control and suggesting an update or a non-reasoning model, instead of quietly spending the same tokens again.
+
+### Fixed
+- **Settings stays readable on a narrow window.** Below 980px the settings navigation moves above the content instead of leaving a ~300px provider pane, so provider names and Base URLs are no longer clipped at 900px.
+- **Thinking off reaches local models.** The OpenAI-compatible path never sent a reasoning control, so Ollama, LM Studio and llama.cpp kept thinking at their default even when the composer said **Mati** — a two-word prompt could spend a minute and most of the completion budget on a trace the user had explicitly turned off. Local endpoints now receive `reasoning_effort: "none"` when thinking is off, so the reply is the only thing generated.
+- **Thinking levels mean something locally.** Choosing Low, Medium, High or Max now sends the matching `reasoning_effort` to a local server; Auto leaves the model's own default alone instead of forcing a level.
+- **An older server cannot break the chat.** If a local build rejects the field as unknown or unsupported, the request is retried once without it and the answer still arrives. Hosted APIs are untouched: the field is only sent to loopback/LAN endpoints, where a non-reasoning cloud model could otherwise reject it.
+
 ## [1.3.5] — 2026-12-06
 
 > The project-studio and planning-notes edition. A book gets a face before the
@@ -36,6 +55,7 @@ All notable changes to Kertomus are documented here. The format follows [Keep a 
 - **A missing cover no longer leaves a hole.** Generated covers are deterministic per title, so the same book keeps the same cloth and initials on the shelf, in the picker and on the project page.
 - **Unsafe cover files are refused.** The image picker only accepts granted paths, real raster magic bytes and files under 5 MB; the renderer never receives a filesystem path to embed.
 - **The bible no longer pulls you out of the draft.** Reading, searching, editing and importing entries happens in Writing's left rail; only “Open in Story Bible” leaves the desk.
+- **Ollama and other local servers can use tools again.** The OpenAI-compatible path sent every tool schema as `input_schema` (the Anthropic spelling), leaving `parameters` undefined. Ollama and llama.cpp build a tool-call grammar from that field, so any request with tools enabled failed with HTTP 500 `JSON schema error at #: properties must be an object`. Tool definitions now ship `parameters`, zero-argument tools carry an explicit empty object schema, properties missing a `type` are repaired, and a server that still refuses a schema retries once without tools instead of losing the reply.
 
 ### Planning notes and Chat isolation
 
@@ -346,6 +366,7 @@ Initial public release. A local-first AI chat and story-writing studio for Windo
 - Markdown rendering during streaming is throttled to animation frames.
 - Database persistence debounced to 1200 ms; DevTools no longer open automatically in development (opt-in with `OPENPLOT_DEVTOOLS=1`).
 
+[1.3.6]: https://github.com/mahakammoonlightstudio-beep/Kertomus/compare/v1.3.5...v1.3.6
 [1.3.5]: https://github.com/mahakammoonlightstudio-beep/Kertomus/compare/v1.3.1...v1.3.5
 [1.3.1]: https://github.com/mahakammoonlightstudio-beep/Kertomus/compare/v1.3.0...v1.3.1
 [1.3.0]: https://github.com/mahakammoonlightstudio-beep/Kertomus/compare/v1.2.5...v1.3.0

@@ -16,7 +16,7 @@ import * as https from 'https';
 import { URL } from 'url';
 import { handleDb, settingSecret } from './db';
 
-const USER_AGENT = 'Kertomus/1.3.5 (+local web research; no crawler)';
+const USER_AGENT = 'Kertomus/1.3.6 (+local web research; no crawler)';
 const MAX_BYTES = 2_000_000;
 const MAX_TEXT = 20_000;
 const REQUEST_MS = 20_000;

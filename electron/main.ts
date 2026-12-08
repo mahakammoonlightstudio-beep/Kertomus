@@ -167,7 +167,8 @@ function resolveProvider(payload: any): ProviderConfig | null {
     apiKey: stored.apiKey,
     enabled: stored.enabled,
     models: stored.models,
-    kind: (stored.kind as ProviderConfig['kind']) || 'auto'
+    kind: (stored.kind as ProviderConfig['kind']) || 'auto',
+    local: stored.local
   };
 }
 
@@ -185,7 +186,8 @@ function resolveProviderForProbe(payload: Partial<ProviderConfig>): ProviderConf
     apiKey: stored?.apiKey || payload?.apiKey || '',
     enabled: payload?.enabled ?? true,
     models: Array.isArray(payload?.models) ? payload.models : stored?.models || [],
-    kind: (stored?.kind as ProviderConfig['kind']) || payload?.kind || 'auto'
+    kind: (stored?.kind as ProviderConfig['kind']) || payload?.kind || 'auto',
+    local: stored?.local ?? !!payload?.local
   };
 }
 
@@ -546,6 +548,7 @@ secureHandle('ai:generate', async (_e, req: any) => {
         topP: req.topP,
         thinkingEnabled: req.thinkingEnabled,
         thinkingBudget: req.thinkingBudget,
+        thinkingLevel: req.thinkingLevel,
         toolsEnabled: req.toolsEnabled,
         toolScope: req.toolScope,
         allowedTools: req.allowedTools,

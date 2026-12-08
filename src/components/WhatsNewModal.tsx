@@ -4,7 +4,7 @@ import { useT } from '../i18nReact';
 import { Modal } from './Ui';
 import { Icon } from './Icons';
 
-/** Release notes shown once per version. 1.3.5 = the project-studio edition. */
+/** Release notes shown once per minor release. 1.3.5 = the project-studio edition. */
 const CARDS: Array<{ id: string; guide?: string; route?: string }> = [
   { id: 'studio', route: 'projects' },
   { id: 'bible', route: 'story' },
@@ -13,8 +13,9 @@ const CARDS: Array<{ id: string; guide?: string; route?: string }> = [
 ];
 
 /**
- * Opens when the stored `lastSeenVersion` differs from the running version.
- * Dismissing stamps the version, so it appears once — never on every launch.
+ * Opens when the stored `lastSeenVersion` differs from the running series.
+ * These cards tour a feature release, so a patch bump (1.3.5 → 1.3.6) must not
+ * reopen last minor's tour; dismissing stamps the full version anyway.
  */
 export function WhatsNewModal() {
   const t = useT();
@@ -33,7 +34,8 @@ export function WhatsNewModal() {
     return () => window.removeEventListener('inkwell:whats-new', open);
   }, []);
 
-  const due = !!version && lastSeen !== version;
+  const series = (v: string) => v.split('.').slice(0, 2).join('.');
+  const due = !!version && series(lastSeen) !== series(version);
   const open = forceOpen || due;
   if (!open) return null;
 

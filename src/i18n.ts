@@ -222,6 +222,8 @@ const en: Dict = {
   'think.ui.auto': 'Auto — hide for models without reasoning',
   'think.ui.always': 'Always show',
   'think.uiHint': 'Auto keeps the composer clean; Always shows the switch on every model, with a hint when the model ignores it.',
+  'think.localIgnored': 'This local server still emitted reasoning although Thinking is off. Update Ollama (or your local server) to a build with reasoning control, or pick a model without reasoning.',
+  'think.dismiss': 'Dismiss',
 
   // ---- Chat surface (Task 5) ----
   'time.now': 'just now',
@@ -788,6 +790,14 @@ const en: Dict = {
   'providers.kind.auto': 'Auto-detect',
   'providers.kind.openai': 'OpenAI-compatible',
   'providers.kind.anthropic': 'Anthropic-compatible',
+  'providers.local': 'Local model host',
+  'providers.localHint': 'Mark a server you run yourself (a remote Ollama, a tunnel, or a LAN box behind a domain): it gets the lean Local AI prompt and reasoning controls. Leave this off for cloud APIs.',
+  'providers.promptLane': 'Prompt lane',
+  'providers.laneApi': 'API AI · full prompt',
+  'providers.laneLocal': 'Local AI · lean prompt',
+  'providers.laneHint': 'Which agent.md lane every chat on this provider uses.',
+  'chat.localBadge': 'Local',
+  'chat.localBadgeHint': 'Local model host · Prompt lane: {lane}. Thinking follows the Thinking switch.',
   'providers.fetch': 'Fetch models',
   'providers.fetching': 'Fetching…',
   'providers.models': 'Models',
@@ -849,7 +859,7 @@ const en: Dict = {
   'behavior.streamSmooth': '…'
 
   ,
-  'agentmd.sub': 'Written in Markdown. Injected as high-priority system instructions in every chat.',
+  'agentmd.sub': 'Written in Markdown. Used automatically for cloud/API providers and injected as high-priority system instructions.',
   'agentmd.save': 'Save agent.md',
   'agentmd.saved': 'agent.md saved',
   'agentmd.unsaved': 'Unsaved',
@@ -866,6 +876,10 @@ const en: Dict = {
   'agentmd.previewHint': 'This is the exact system prompt for your next message: system, agent.md, memory, skills, style and tools, in priority order.',
   'agentmd.empty': 'Nothing is sent yet — write something above.',
   'agentmd.upgraded': 'agent.md was updated to the new default — review it in Settings → agent.md',
+  'agentmd.modeApi': 'API AI',
+  'agentmd.modeLocal': 'Local AI',
+  'agentmd.localSub': 'A shorter prompt for local models, used automatically when the selected provider points at localhost, your LAN, or is marked as a local host.',
+  'agentmd.localHint': 'Local servers count every word as a prompt token. This file replaces the API prompt for local providers and for providers marked as local — keep it tight. Empty means no agent.md is sent locally.',
 
   'app.chat': 'Chat',
   'settings.help': 'Guide',
@@ -2055,6 +2069,8 @@ const id: Dict = {
   'think.ui.auto': 'Otomatis — sembunyikan untuk model tanpa penalaran',
   'think.ui.always': 'Selalu tampilkan',
   'think.uiHint': 'Otomatis menjaga composer tetap bersih; Selalu tampilkan menunjukkan saklar di semua model, dengan petunjuk saat model mengabaikannya.',
+  'think.localIgnored': 'Server lokal ini tetap mengeluarkan reasoning padahal Thinking dimatikan. Perbarui Ollama (atau server lokalmu) ke versi yang mendukung kontrol reasoning, atau pilih model tanpa reasoning.',
+  'think.dismiss': 'Tutup',
 
   // ---- Permukaan chat (Task 5) ----
   'time.now': 'baru saja',
@@ -2620,6 +2636,14 @@ const id: Dict = {
   'providers.kind.auto': 'Deteksi otomatis',
   'providers.kind.openai': 'Kompatibel OpenAI',
   'providers.kind.anthropic': 'Kompatibel Anthropic',
+  'providers.local': 'Server model lokal',
+  'providers.localHint': 'Tandai server yang kamu jalankan sendiri (Ollama remote, tunnel, atau komputer LAN di balik domain): server ini memakai prompt Local AI yang ringkas dan kontrol reasoning. Biarkan mati untuk API cloud.',
+  'providers.promptLane': 'Jalur prompt',
+  'providers.laneApi': 'API AI · prompt lengkap',
+  'providers.laneLocal': 'Local AI · prompt ringkas',
+  'providers.laneHint': 'Lane agent.md yang dipakai setiap chat pada provider ini.',
+  'chat.localBadge': 'Lokal',
+  'chat.localBadgeHint': 'Server model lokal · Jalur prompt: {lane}. Thinking mengikuti sakelar Thinking.',
   'providers.fetch': 'Ambil model',
   'providers.fetching': 'Mengambil…',
   'providers.models': 'Model',
@@ -2680,7 +2704,7 @@ const id: Dict = {
   'behavior.system': 'System prompt default',
   'behavior.streamSmooth': '…',
 
-  'agentmd.sub': 'Ditulis dalam Markdown. Disuntikkan sebagai instruksi sistem berprioritas tinggi di setiap chat.',
+  'agentmd.sub': 'Ditulis dalam Markdown. Dipakai otomatis untuk provider cloud/API dan disuntikkan sebagai instruksi sistem berprioritas tinggi.',
   'agentmd.save': 'Simpan agent.md',
   'agentmd.saved': 'agent.md tersimpan',
   'agentmd.unsaved': 'Belum disimpan',
@@ -2697,6 +2721,10 @@ const id: Dict = {
   'agentmd.previewHint': 'Ini system prompt persis untuk pesan berikutnya: sistem, agent.md, memori, skill, gaya, dan tools, sesuai urutan prioritas.',
   'agentmd.empty': 'Belum ada yang dikirim — tulis sesuatu di atas.',
   'agentmd.upgraded': 'agent.md diperbarui ke bawaan baru — tinjau di Pengaturan → agent.md',
+  'agentmd.modeApi': 'API AI',
+  'agentmd.modeLocal': 'Local AI',
+  'agentmd.localSub': 'Prompt yang lebih pendek untuk model lokal, dipakai otomatis saat provider yang dipilih mengarah ke localhost, jaringan lokalmu, atau ditandai sebagai server lokal.',
+  'agentmd.localHint': 'Server lokal menghitung setiap kata sebagai token prompt. File ini menggantikan prompt API untuk provider lokal dan provider yang ditandai lokal — jaga tetap ringkas. Kosong berarti agent.md tidak dikirim ke lokal.',
 
   'settings.help': 'Panduan',
   'app.chat': 'Chat',

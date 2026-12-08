@@ -145,6 +145,7 @@ export function ModelsSection() {
                   model,
                   kind: provider.kind || 'auto',
                   baseUrl: provider.baseUrl,
+                  local: provider.local,
                   record: settings.modelCaps[key],
                   override: settings.modelOverrides[key],
                   defaultMaxTokens: settings.maxTokens,

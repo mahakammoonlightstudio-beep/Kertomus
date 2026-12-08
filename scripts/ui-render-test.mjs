@@ -154,6 +154,11 @@ const SETTINGS_SECTIONS = [
 check('every settings section renders without crashing',
   SETTINGS_SECTIONS.every((s) => !views['settings-' + s + 'Error']),
   SETTINGS_SECTIONS.filter((s) => views['settings-' + s + 'Error']).join(','));
+check('agent.md editor offers API AI and Local AI lanes',
+  /agentmd-tabs/.test(views['settings-agentmd'] || '')
+  && /API AI/.test(views['settings-agentmd'] || '')
+  && /Local AI/.test(views['settings-agentmd'] || '')
+  && /agentmd-editor/.test(views['settings-agentmd'] || ''));
 check('settings shell renders grouped nav, search and mode switch',
   /settings-group-label/.test(views['settings-models'] || '')
   && /settings-search/.test(views['settings-models'] || '')

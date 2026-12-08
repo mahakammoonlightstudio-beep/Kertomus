@@ -432,6 +432,14 @@ export const hi: Record<string, string> = {
   'providers.name': 'नाम',
   'providers.baseUrl': 'बेस URL (आमतौर पर /v1 पर खत्म)',
   'providers.apiKey': 'API कुंजी',
+  'providers.local': 'लोकल मॉडल सर्वर',
+  'providers.localHint': 'अपने चलाए हुए सर्वर को चिह्नित करें (रिमोट Ollama, टनल, या डोमेन के पीछे LAN मशीन): इसे हल्का Local AI प्रॉम्प्ट और reasoning नियंत्रण मिलते हैं। क्लाउड API के लिए इसे बंद रखें।',
+  'providers.promptLane': 'प्रॉम्प्ट लेन',
+  'providers.laneApi': 'API AI · पूरा प्रॉम्प्ट',
+  'providers.laneLocal': 'Local AI · हल्का प्रॉम्प्ट',
+  'providers.laneHint': 'इस प्रदाता पर हर चैट कौन-सी agent.md लेन भेजती है।',
+  'chat.localBadge': 'लोकल',
+  'chat.localBadgeHint': 'लोकल मॉडल सर्वर · प्रॉम्प्ट लेन: {lane}। Thinking सेटिंग के अनुसार reasoning चलेगा।',
   'providers.fetch': 'मॉडल लाएँ',
   'providers.delete': 'प्रदाता हटाएँ',
   'providers.test': 'सहेजें और जाँचें',
@@ -737,5 +745,13 @@ export const hi: Record<string, string> = {
   'empty.chaptersTitle': 'खाली पांडुलिपि',
   'empty.chaptersSub': 'हर किताब एक पन्ने से शुरू होती है। पहला अध्याय बनाएँ और शुरू करें।',
   'empty.flowTitle': 'बोर्ड को एक किताब चाहिए',
-  'empty.flowSub': 'स्टोरी फ़्लो एक प्रोजेक्ट के अंदर रहता है। पहले किताब बनाएँ, फिर तीन अंकों की रूपरेखा बनाएँ।'
+  'empty.flowSub': 'स्टोरी फ़्लो एक प्रोजेक्ट के अंदर रहता है। पहले किताब बनाएँ, फिर तीन अंकों की रूपरेखा बनाएँ।',
+
+  // ---- स्थानीय AI (v1.3.6) ----
+  'agentmd.modeApi': 'API AI',
+  'agentmd.modeLocal': 'लोकल AI',
+  'agentmd.localSub': 'स्थानीय मॉडल के लिए छोटा प्रॉम्प्ट; चुना गया प्रोवाइडर localhost, आपके LAN पर होने पर, या स्थानीय के रूप में चिह्नित होने पर अपने आप इस्तेमाल होता है।',
+  'agentmd.localHint': 'स्थानीय सर्वर हर शब्द को प्रॉम्प्ट टोकन में गिनते हैं। यह फ़ाइल स्थानीय प्रोवाइडर और स्थानीय के रूप में चिह्नित प्रोवाइडर के लिए API प्रॉम्प्ट की जगह लेती है — इसे छोटा रखें। खाली होने पर स्थानीय रूप से agent.md नहीं भेजा जाता।',
+  'think.localIgnored': 'थिंकिंग बंद होने पर भी इस स्थानीय सर्वर ने रीज़निंग भेजी। Ollama (या अपना स्थानीय सर्वर) रीज़निंग नियंत्रण वाले संस्करण में अपडेट करें, या बिना रीज़निंग वाला मॉडल चुनें।',
+  'think.dismiss': 'बंद करें'
 };

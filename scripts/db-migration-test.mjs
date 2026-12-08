@@ -22,7 +22,7 @@ import initSqlJs from 'sql.js';
 const require = createRequire(import.meta.url);
 const {
   initDb, closeDb, handleDb, getSchemaVersion, SCHEMA_VERSION, readSchemaVersionFile,
-  DEFAULT_AGENT_MD, DEFAULT_AGENT_MD_V1, AGENT_MD_VERSION
+  DEFAULT_AGENT_MD, DEFAULT_AGENT_MD_V1, DEFAULT_AGENT_MD_V2, DEFAULT_AGENT_MD_LOCAL, AGENT_MD_VERSION
 } = require('../dist-electron/db.js');
 
 const results = [];
@@ -88,11 +88,12 @@ CREATE TABLE mcp_servers (id TEXT PRIMARY KEY, name TEXT, command TEXT, args TEX
  * Write a fixture database to disk. `upgraded` adds the v2/v3 shape; `files`
  * inserts two attachment rows (used to prove cascade deletes).
  */
-function writeFixture(file, { upgraded = false, version = 0, files = false, agentMd = null } = {}) {
+function writeFixture(file, { upgraded = false, version = 0, files = false, agentMd = null, agentMdLocal = null } = {}) {
   const raw = new SQL.Database();
   raw.exec(OLD_SCHEMA);
   if (upgraded) raw.exec(V3_UPGRADE);
   if (agentMd !== null) raw.run('INSERT INTO settings (key, value) VALUES (?, ?)', ['agentMd', JSON.stringify(agentMd)]);
+  if (agentMdLocal !== null) raw.run('INSERT INTO settings (key, value) VALUES (?, ?)', ['agentMdLocal', JSON.stringify(agentMdLocal)]);
   if (files && !upgraded) {
     raw.exec("CREATE TABLE message_files (id TEXT PRIMARY KEY, chat_id TEXT NOT NULL, message_id TEXT NOT NULL, name TEXT NOT NULL, kind TEXT DEFAULT 'file', bytes INTEGER DEFAULT 0, content TEXT DEFAULT '', created_at INTEGER)");
   }
@@ -149,7 +150,7 @@ const backups = (dir) => fs.readdirSync(dir).filter((f) => f.endsWith('.bak'));
   const dir = dirFor('fresh');
   const file = path.join(dir, 'fresh.db');
   await initDb(dir, 'fresh.db');
-  check('fresh: schema version stamped', getSchemaVersion() === SCHEMA_VERSION && SCHEMA_VERSION === 18, `got ${getSchemaVersion()}`);
+  check('fresh: schema version stamped', getSchemaVersion() === SCHEMA_VERSION && SCHEMA_VERSION === 19, `got ${getSchemaVersion()}`);
   check('fresh: library header reader agrees', readSchemaVersionFile(file) === SCHEMA_VERSION, String(readSchemaVersionFile(file)));
   check('fresh: no backup is created', !fs.existsSync(`${file}.v0.bak`));
   check('fresh: chat file table and stats exist', db('dbStats').chatFiles === 0 && db('dbStats').chatFileBytes === 0);
@@ -168,6 +169,15 @@ const backups = (dir) => fs.readdirSync(dir).filter((f) => f.endsWith('.bak'));
   check('fresh: a chat can opt into a mode', modeSet.chat_mode === 'plan');
   const modeCleared = db('updateChat', { id: categoryChat.id, chat_mode: null });
   check('fresh: a chat can return to no mode', modeCleared.chat_mode === null);
+  const localProvider = db('createProvider', {
+    name: 'Remote local', baseUrl: 'https://ollama.example.com/v1', apiKey: '',
+    models: ['local-model'], kind: 'openai', local: true
+  });
+  check('fresh: a provider can be marked local', Number(localProvider.local) === 1, String(localProvider.local));
+  const localCleared = db('updateProvider', { id: localProvider.id, local: false });
+  check('fresh: the local flag can be turned off', Number(localCleared.local) === 0, String(localCleared.local));
+  const localKept = db('updateProvider', { id: localProvider.id, name: 'Still remote local' });
+  check('fresh: a partial update keeps the local flag', Number(localKept.local) === 0, String(localKept.local));
   const modeMessage = db('addMessage', { chatId: categoryChat.id, role: 'assistant', content: 'Plan it', mode: 'plan' });
   check('fresh: an assistant reply remembers its mode', modeMessage.mode === 'plan');
   const plainMessage = db('addMessage', { chatId: categoryChat.id, role: 'assistant', content: 'Plain reply', mode: null });
@@ -187,6 +197,7 @@ const backups = (dir) => fs.readdirSync(dir).filter((f) => f.endsWith('.bak'));
     && shape.columns.skills?.includes('category')
     && shape.columns.mcp_servers?.includes('env'));
   check('fresh: per-chat tool categories column exists', shape.columns.chats?.includes('tool_categories'));
+  check('fresh: providers carry the local-host flag', shape.columns.providers?.includes('local'));
   check('fresh: replies carry a mode column', shape.columns.messages?.includes('mode'));
   check('fresh: message_files table + indexes exist', shape.tables.includes('message_files'));
   check('fresh: text_dump table exists', shape.tables.includes('text_dump'));
@@ -231,6 +242,12 @@ const backups = (dir) => fs.readdirSync(dir).filter((f) => f.endsWith('.bak'));
     && JSON.parse(settings.agentMdVersion) === AGENT_MD_VERSION);
   check('fresh: default agent.md mentions priority + tools', /Instruction priority/.test(DEFAULT_AGENT_MD)
     && /Read before you write/.test(DEFAULT_AGENT_MD));
+  check('fresh: local agent.md seeds its own lean default', JSON.parse(settings.agentMdLocal) === DEFAULT_AGENT_MD_LOCAL);
+  check('fresh: the local prompt is materially leaner than the API prompt',
+    DEFAULT_AGENT_MD_LOCAL.length > 200 && DEFAULT_AGENT_MD_LOCAL.length < DEFAULT_AGENT_MD.length / 2,
+    `${DEFAULT_AGENT_MD_LOCAL.length} vs ${DEFAULT_AGENT_MD.length}`);
+  check('fresh: local default can be restored from main',
+    db('agentMdLocalDefault').content === DEFAULT_AGENT_MD_LOCAL);
   check('fresh: no upgrade note on a new install', db('takeAgentMdUpgrade') === false);
   closeDb();
 }
@@ -324,6 +341,7 @@ const backups = (dir) => fs.readdirSync(dir).filter((f) => f.endsWith('.bak'));
   check('partial v3: upgraded to current schema', getSchemaVersion() === SCHEMA_VERSION);
   check('partial v3: data survives', db('getMessages', { chatId: 'chat-2' })[0]?.content === 'second chat message');
   check('partial v3: builtin backfill still runs', db('listSkills').find((s) => s.id === 'skill-continuity')?.builtin === 1);
+  check('partial v3: providers gain the local-host flag', inspect(file).columns.providers?.includes('local'));
   check('partial v3: backup is named for the source version', backups(dir).includes('partial.db.v3.bak'), backups(dir).join(','));
   // v5 added `env` to mcp_servers. An existing definition must survive the
   // migration and default to an empty environment, not disappear.
@@ -352,16 +370,16 @@ const backups = (dir) => fs.readdirSync(dir).filter((f) => f.endsWith('.bak'));
   closeDb();
 }
 
-// ------------------------------------------------------- agent.md v2 ---------
-// Three cases matter: untouched 1.2.2 default upgrades once, user text is never
-// touched, and a fresh install starts on v2 with no upgrade note.
+// ------------------------------------------------------- agent.md v3 ---------
+// Three cases matter: an untouched old default upgrades once, user text is
+// never touched, and a fresh install starts on v3 with no upgrade note.
 {
   const dir = dirFor('agent-v1');
   writeFixture(path.join(dir, 'agent.db'), { upgraded: true, version: 3, agentMd: DEFAULT_AGENT_MD_V1 });
 
   await initDb(dir, 'agent.db');
   const settings = db('getAllSettings');
-  check('agent.md v1: upgraded to the v2 default', JSON.parse(settings.agentMd) === DEFAULT_AGENT_MD
+  check('agent.md v1: upgraded to the current default', JSON.parse(settings.agentMd) === DEFAULT_AGENT_MD
     && DEFAULT_AGENT_MD !== DEFAULT_AGENT_MD_V1);
   check('agent.md v1: version stamped', JSON.parse(settings.agentMdVersion) === AGENT_MD_VERSION);
   check('agent.md v1: upgrade note is pending once', db('takeAgentMdUpgrade') === true);
@@ -370,20 +388,79 @@ const backups = (dir) => fs.readdirSync(dir).filter((f) => f.endsWith('.bak'));
 
   await initDb(dir, 'agent.db');
   check('agent.md v1: reopen does not re-toast', db('takeAgentMdUpgrade') === false);
-  check('agent.md v1: reopen keeps v2 text', JSON.parse(db('getAllSettings').agentMd) === DEFAULT_AGENT_MD);
+  check('agent.md v1: reopen keeps the current text', JSON.parse(db('getAllSettings').agentMd) === DEFAULT_AGENT_MD);
+  closeDb();
+}
+
+{
+  const dir = dirFor('agent-v2');
+  writeFixture(path.join(dir, 'agent.db'), { upgraded: true, version: 3, agentMd: DEFAULT_AGENT_MD_V2 });
+
+  await initDb(dir, 'agent.db');
+  const settings = db('getAllSettings');
+  check('agent.md v2: untouched 1.2.3 text upgrades to v3', JSON.parse(settings.agentMd) === DEFAULT_AGENT_MD
+    && DEFAULT_AGENT_MD !== DEFAULT_AGENT_MD_V2);
+  check('agent.md v2: version stamped', JSON.parse(settings.agentMdVersion) === 3);
+  check('agent.md v2: upgrade note is pending once', db('takeAgentMdUpgrade') === true);
+  check('agent.md v2: note never repeats', db('takeAgentMdUpgrade') === false);
+  closeDb();
+
+  await initDb(dir, 'agent.db');
+  check('agent.md v2: reopen keeps v3 and does not re-toast',
+    JSON.parse(db('getAllSettings').agentMd) === DEFAULT_AGENT_MD && db('takeAgentMdUpgrade') === false);
   closeDb();
 }
 
 {
   const dir = dirFor('agent-custom');
   const custom = '# My rules\n- Only answer in Indonesian.\n- Never kill a character without asking.\n';
-  writeFixture(path.join(dir, 'agent.db'), { upgraded: true, version: 3, agentMd: custom });
+  const customLocal = '- Local only: one paragraph, no preamble.\n';
+  writeFixture(path.join(dir, 'agent.db'), { upgraded: true, version: 3, agentMd: custom, agentMdLocal: customLocal });
 
   await initDb(dir, 'agent.db');
   check('agent.md custom: text is byte-identical after init', JSON.parse(db('getAllSettings').agentMd) === custom);
+  check('agent.md custom: local text is never overwritten by the seed', JSON.parse(db('getAllSettings').agentMdLocal) === customLocal);
+  check('agent.md custom: version is stamped without rewriting the text',
+    JSON.parse(db('getAllSettings').agentMdVersion) === AGENT_MD_VERSION);
   check('agent.md custom: no upgrade note', db('takeAgentMdUpgrade') === false);
   check('agent.md custom: shipped default is still reachable', db('agentMdDefault').content === DEFAULT_AGENT_MD
     && db('agentMdDefault').version === AGENT_MD_VERSION);
+  check('agent.md custom: local default is reachable too', db('agentMdLocalDefault').content === DEFAULT_AGENT_MD_LOCAL);
+  closeDb();
+}
+
+{
+  const dir = dirFor('agent-local-empty');
+  // A row the user deliberately cleared must stay cleared: only a MISSING row
+  // gets the shipped local prompt.
+  writeFixture(path.join(dir, 'agent.db'), { upgraded: true, version: 3, agentMdLocal: '' });
+
+  await initDb(dir, 'agent.db');
+  check('agent.md local: an intentionally empty file stays empty', JSON.parse(db('getAllSettings').agentMdLocal) === '');
+  closeDb();
+}
+
+{
+  const dir = dirFor('agent-api-empty');
+  writeFixture(path.join(dir, 'agent.db'), { upgraded: true, version: 3, agentMd: '' });
+
+  await initDb(dir, 'agent.db');
+  check('agent.md API: an intentionally empty file stays empty', JSON.parse(db('getAllSettings').agentMd) === '');
+  check('agent.md API: an empty file does not trigger the upgrade note', db('takeAgentMdUpgrade') === false);
+  closeDb();
+}
+
+{
+  const dir = dirFor('agent-near-miss');
+  const nearMiss = DEFAULT_AGENT_MD_V2 + '\n- One extra rule the user added.';
+  writeFixture(path.join(dir, 'agent.db'), { upgraded: true, version: 3, agentMd: nearMiss });
+
+  await initDb(dir, 'agent.db');
+  const settings = db('getAllSettings');
+  check('agent.md near-miss: a one-line edit of the v2 default is never overwritten',
+    JSON.parse(settings.agentMd) === nearMiss);
+  check('agent.md near-miss: version is stamped but no upgrade note fires',
+    JSON.parse(settings.agentMdVersion) === 3 && db('takeAgentMdUpgrade') === false);
   closeDb();
 }
 

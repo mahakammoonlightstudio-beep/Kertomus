@@ -45,7 +45,17 @@ export default defineConfig({
   plugins: [react(), cspPlugin()],
   build: {
     outDir: 'dist',
-    chunkSizeWarningLimit: 4000
+    chunkSizeWarningLimit: 4000,
+    rollupOptions: {
+      output: {
+        // The renderer's main chunk sat right on the 900 KB budget in 1.3.5.
+        // Syntax highlighting is a self-contained vendor dependency, so give
+        // it its own cacheable chunk instead of raising the guard.
+        manualChunks(id) {
+          if (id.includes('node_modules/highlight.js')) return 'vendor-highlight';
+        }
+      }
+    }
   },
   server: {
     // Pre-transform the screens the app opens on while Electron is still

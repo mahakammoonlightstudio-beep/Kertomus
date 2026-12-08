@@ -11,6 +11,8 @@ export interface ProviderConfig {
   enabled: boolean;
   models: string[];
   kind?: 'auto' | 'openai' | 'anthropic';
+  /** User marked this endpoint as a local model host despite its address. */
+  local?: boolean;
 }
 
 export interface ChatMessage {
@@ -29,6 +31,8 @@ export interface GenOptions {
   topP?: number;
   thinkingEnabled?: boolean;
   thinkingBudget?: number;
+  /** Per-chat thinking level (v1.3.6); lets local servers pick an effort. */
+  thinkingLevel?: 'auto' | 'off' | 'low' | 'medium' | 'high' | 'max';
   toolsEnabled?: boolean;
   projectId?: string | null;
   /** Chat only receives note tools; Agent receives the permitted registry. */
@@ -240,6 +244,121 @@ function httpRequest(
 // ---------- OpenAI-compatible streaming ----------
 
 /**
+ * OpenAI-compatible servers expect a tool's schema under `parameters`, while
+ * the registry stores the Anthropic spelling (`input_schema`). Sending that
+ * verbatim left `parameters` undefined, and llama.cpp-based servers (Ollama,
+ * LM Studio) compile every declared tool into a GBNF grammar before they
+ * generate. With no parameters object they reject the entire request:
+ *   HTTP 500 "JSON schema error at #: properties must be an object".
+ * Zero-argument tools still get an explicit empty object schema for the same
+ * reason — the field is never omitted.
+ */
+export function openAIToolDefs(opts: {
+  toolScope?: 'chat' | 'agent';
+  webSearch?: boolean;
+  allowedTools?: string[];
+  allowMcp?: boolean;
+}): any[] {
+  return toolDefsForApi({
+    scope: opts.toolScope, web: opts.webSearch,
+    allowedTools: opts.allowedTools, allowMcp: opts.allowMcp
+  }).map((t) => ({
+    type: 'function',
+    function: {
+      name: t.name,
+      description: t.description,
+      parameters: toolParametersSchema(t.input_schema)
+    }
+  }));
+}
+
+/**
+ * Local grammar converters are stricter than hosted JSON Schema validation:
+ * the root must be an object, `properties` must be an object (never null or
+ * an array), and a property without `type` fails the whole tool list. Repair
+ * those shapes so one odd MCP tool cannot take every tool call down with it.
+ */
+export function toolParametersSchema(raw: any): any {
+  const schema = raw && typeof raw === 'object' && !Array.isArray(raw) ? { ...raw } : {};
+  const source = schema.properties && typeof schema.properties === 'object' && !Array.isArray(schema.properties)
+    ? schema.properties
+    : {};
+  const properties: Record<string, any> = {};
+  for (const [key, value] of Object.entries(source)) properties[key] = toolPropertySchema(value);
+  const out: any = { ...schema, type: 'object', properties };
+  // Document-level keywords are pointless (and sometimes fatal) in a grammar.
+  delete out.$schema;
+  if (Array.isArray(out.required)) {
+    out.required = out.required.filter((k: any) => typeof k === 'string' && k in properties);
+    if (!out.required.length) delete out.required;
+  } else {
+    delete out.required;
+  }
+  return out;
+}
+
+function toolPropertySchema(value: any): any {
+  const prop = value && typeof value === 'object' && !Array.isArray(value) ? { ...value } : {};
+  // `type: ["string", "null"]` is legal JSON Schema but not grammar material.
+  if (Array.isArray(prop.type)) {
+    prop.type = prop.type.find((t: any) => typeof t === 'string' && t !== 'null') || 'string';
+  }
+  if (!prop.type) {
+    if (prop.properties) prop.type = 'object';
+    else if (prop.items) prop.type = 'array';
+    else if (prop.anyOf || prop.oneOf) { /* union: leave untyped */ }
+    else prop.type = 'string';
+  }
+  if (prop.type === 'object') return { ...prop, ...toolParametersSchema(prop) };
+  return prop;
+}
+
+/**
+ * Local model servers (Ollama, LM Studio, llama.cpp, vLLM) expose thinking on
+ * the OpenAI-compatible endpoint through `reasoning_effort`: `"none"` turns it
+ * off, while low/medium/high/max pick an effort. Hosted APIs are deliberately
+ * left alone — a non-reasoning cloud model can reject the field, and each
+ * provider has its own switch — so this only applies to loopback/LAN hosts,
+ * plus endpoints the user explicitly marked local.
+ */
+export function isLocalBaseUrl(rawUrl?: string, local?: boolean): boolean {
+  if (local === true) return true;
+  const raw = String(rawUrl || '').trim();
+  if (!raw) return false;
+  let host: string;
+  try {
+    host = new URL(raw.includes('://') ? raw : `http://${raw}`).hostname.toLowerCase();
+  } catch {
+    return false;
+  }
+  host = host.replace(/^\[|\]$/g, '');
+  if (host === 'localhost' || host === '::1' || host === '0.0.0.0') return true;
+  if (host === 'host.docker.internal' || host.endsWith('.local') || host.endsWith('.localhost')) return true;
+  if (/^127\./.test(host) || /^10\./.test(host) || /^192\.168\./.test(host)) return true;
+  const private172 = host.match(/^172\.(\d{1,3})\./);
+  return !!private172 && Number(private172[1]) >= 16 && Number(private172[1]) <= 31;
+}
+
+/**
+ * The OpenAI-compatible thinking switch. Ollama and llama.cpp auto-enable
+ * reasoning for capable models when the field is absent, so "thinking off" in
+ * the app used to change nothing and a local model could spend hundreds of
+ * tokens reasoning about a two-word prompt. Returns {} when the endpoint is
+ * hosted or the chat asked for no concrete level (the model default applies).
+ */
+export function openAIThinkingParams(
+  opts: Pick<GenOptions, 'provider' | 'thinkingEnabled' | 'thinkingLevel'>
+): { reasoning_effort?: string } {
+  if (!isLocalBaseUrl(opts.provider?.baseUrl, opts.provider?.local)) return {};
+  if (opts.thinkingEnabled === false) return { reasoning_effort: 'none' };
+  const level = opts.thinkingLevel;
+  if (level === 'low' || level === 'medium' || level === 'high' || level === 'max') {
+    return { reasoning_effort: level };
+  }
+  return {};
+}
+
+/**
  * Non-streaming fallback for endpoints that reject `stream:true`. Returns null
  * when the endpoint fails for a non-streaming reason (caller then reports the
  * original error). Emits one text chunk at the end so the UI still works.
@@ -248,7 +367,8 @@ async function runOpenAINonStream(
   opts: GenOptions,
   allowTools: boolean,
   onChunk: (c: GenChunk) => void,
-  aborted: () => boolean
+  aborted: () => boolean,
+  allowThinkingParam: boolean = true
 ): Promise<GenResult | null> {
   const { provider } = opts;
   const bases = baseUrlCandidates(provider.baseUrl);
@@ -272,18 +392,26 @@ async function runOpenAINonStream(
       messages
     };
     if (opts.maxTokens) body.max_tokens = opts.maxTokens;
+    if (allowThinkingParam) Object.assign(body, openAIThinkingParams(opts));
     if (allowTools && opts.toolsEnabled) {
-      body.tools = toolDefsForApi({
-        scope: opts.toolScope, web: opts.webSearch,
-        allowedTools: opts.allowedTools, allowMcp: opts.allowMcp
-      }).map((t) => ({ type: 'function', function: t }));
+      body.tools = openAIToolDefs(opts);
       body.tool_choice = 'auto';
     }
     const outcome = await tryHttpRequest((b) => `${b}/chat/completions`, bases, { method: 'POST', headers, body: JSON.stringify(body) }, null, aborted);
     if ('networkError' in outcome) return null;
     const res = outcome.res;
     if (res.aborted) break;
-    if (res.status >= 400 || isHtmlBody(res.body)) return null;
+    if (res.status >= 400 || isHtmlBody(res.body)) {
+      // A server that predates the field rejects it as unknown. Thinking
+      // control is a preference, not a hard requirement — retry without it.
+      if (allowThinkingParam && body.reasoning_effort) {
+        const msg = extractError(res.body);
+        if (/reasoning|thinking|effort|unknown|unsupported/i.test(msg)) {
+          return runOpenAINonStream(opts, allowTools, onChunk, aborted, false);
+        }
+      }
+      return null;
+    }
     let json: any;
     try { json = JSON.parse(res.body); } catch { return null; }
     if (json.error) return null;
@@ -326,7 +454,8 @@ async function runOpenAI(
   opts: GenOptions,
   allowTools: boolean,
   onChunk: (c: GenChunk) => void,
-  aborted: () => boolean
+  aborted: () => boolean,
+  allowThinkingParam: boolean = true
 ): Promise<GenResult> {
   const { provider } = opts;
   const bases = baseUrlCandidates(provider.baseUrl);
@@ -340,11 +469,9 @@ async function runOpenAI(
     top_p: opts.topP ?? 1
   };
   if (opts.maxTokens) body.max_tokens = opts.maxTokens;
+  if (allowThinkingParam) Object.assign(body, openAIThinkingParams(opts));
   if (allowTools && opts.toolsEnabled) {
-    body.tools = toolDefsForApi({
-      scope: opts.toolScope, web: opts.webSearch,
-      allowedTools: opts.allowedTools, allowMcp: opts.allowMcp
-    }).map((t) => ({ type: 'function', function: t }));
+    body.tools = openAIToolDefs(opts);
     body.tool_choice = 'auto';
   }
 
@@ -405,13 +532,22 @@ async function runOpenAI(
     if (streamErr) throw streamErr;
     if (res.status >= 400) {
       const msg = extractError(res.body);
+      // Some local servers (or old Ollama builds) do not know the field yet.
+      // Drop it and retry once: a reply matters more than the preference.
+      if (allowThinkingParam && body.reasoning_effort && /reasoning|thinking|effort|unknown|unsupported/i.test(msg)) {
+        return runOpenAI(opts, allowTools, onChunk, aborted, false);
+      }
       // Endpoint can't do SSE (or rejects stream:true)? Retry once without
       // streaming — broadens model compatibility with minimal complexity.
       if (body.stream && (res.status === 400 || res.status === 404 || res.status === 405 || res.status === 422 || /stream/i.test(msg))) {
-        const nonStream = await runOpenAINonStream(opts, allowTools, onChunk, aborted);
+        const nonStream = await runOpenAINonStream(opts, allowTools, onChunk, aborted, allowThinkingParam);
         if (nonStream !== null) return nonStream;
       }
-      if (allowTools && opts.toolsEnabled && /tool/i.test(msg)) {
+      // Local servers (Ollama, llama.cpp) compile tool schemas into a grammar
+      // and reject an unsupported one with an error that never mentions
+      // "tool" — e.g. "JSON schema error at #: properties must be an object".
+      // Retry once without tools so the chat still answers instead of dying.
+      if (allowTools && opts.toolsEnabled && /tool|schema|grammar|parser/i.test(msg)) {
         return runOpenAI(opts, false, onChunk, aborted);
       }
       throw new Error(statusHint(res.status, msg));

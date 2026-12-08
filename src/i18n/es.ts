@@ -433,6 +433,14 @@ export const es: Record<string, string> = {
   'providers.name': 'Nombre',
   'providers.baseUrl': 'URL base (normalmente termina en /v1)',
   'providers.apiKey': 'Clave de API',
+  'providers.local': 'Servidor de modelo local',
+  'providers.localHint': 'Marca un servidor que ejecutas tú mismo (un Ollama remoto, un túnel o un equipo LAN tras un dominio): recibe el prompt ligero de Local AI y los controles de razonamiento. Déjalo desactivado para las API en la nube.',
+  'providers.promptLane': 'Carril de prompt',
+  'providers.laneApi': 'API AI · prompt completo',
+  'providers.laneLocal': 'Local AI · prompt ligero',
+  'providers.laneHint': 'Qué carril de agent.md usa cada chat con este proveedor.',
+  'chat.localBadge': 'Local',
+  'chat.localBadgeHint': 'Servidor de modelo local · Carril de prompt: {lane}. El razonamiento sigue el interruptor Pensar.',
   'providers.fetch': 'Cargar modelos',
   'providers.delete': 'Borrar proveedor',
   'providers.test': 'Guardar y probar',
@@ -738,5 +746,13 @@ export const es: Record<string, string> = {
   'empty.chaptersTitle': 'Un manuscrito en blanco',
   'empty.chaptersSub': 'Cada libro empieza con una página. Crea el primer capítulo y comienza.',
   'empty.flowTitle': 'El tablero necesita un libro',
-  'empty.flowSub': 'El flujo de la historia vive dentro de un proyecto. Crea un libro y luego plantea sus tres actos.'
+  'empty.flowSub': 'El flujo de la historia vive dentro de un proyecto. Crea un libro y luego plantea sus tres actos.',
+
+  // ---- IA local (v1.3.6) ----
+  'agentmd.modeApi': 'API AI',
+  'agentmd.modeLocal': 'IA local',
+  'agentmd.localSub': 'Un prompt más corto para modelos locales, usado automáticamente cuando el proveedor elegido apunta a localhost, a tu red local o está marcado como servidor local.',
+  'agentmd.localHint': 'Los servidores locales cuentan cada palabra como token de prompt. Este archivo sustituye al prompt de API para proveedores locales y para los marcados como locales; mantenlo breve. Vacío significa que no se envía agent.md en local.',
+  'think.localIgnored': 'Este servidor local siguió emitiendo razonamiento aunque Thinking está desactivado. Actualiza Ollama (o tu servidor local) a una versión con control de razonamiento, o elige un modelo sin razonamiento.',
+  'think.dismiss': 'Cerrar'
 };

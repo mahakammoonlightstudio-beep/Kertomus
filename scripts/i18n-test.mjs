@@ -85,6 +85,28 @@ check('v1.3.5 orientation copy ships in every translated locale', (() => {
   return keys.length === 27 && missing.length === 0 ? true : missing.join(',') || `expected 27 keys, saw ${keys.length}`;
 })());
 
+check('v1.3.6 local AI copy ships in every translated locale', (() => {
+  const keys = ['agentmd.modeApi', 'agentmd.modeLocal', 'agentmd.localSub', 'agentmd.localHint', 'think.localIgnored', 'think.dismiss'];
+  const missing = ['id', 'es', 'hi', 'ja', 'pirate'].flatMap((lang) =>
+    keys.filter((k) => !(k in dictionaries[lang])).map((k) => `${lang}:${k}`)
+  );
+  return missing.length === 0 ? true : missing.join(',');
+})());
+
+check('v1.3.6 Local badge and prompt lane ship in every translated locale', (() => {
+  const keys = [
+    'providers.local', 'providers.localHint', 'providers.promptLane',
+    'providers.laneApi', 'providers.laneLocal', 'providers.laneHint',
+    'chat.localBadge', 'chat.localBadgeHint'
+  ];
+  const langs = ['id', 'es', 'hi', 'ja', 'pirate'];
+  const missing = langs.flatMap((lang) =>
+    keys.filter((k) => !(k in dictionaries[lang])).map((k) => `${lang}:${k}`)
+  );
+  const noLane = langs.filter((lang) => !/\{lane\}/.test(dictionaries[lang]['chat.localBadgeHint']));
+  return missing.length === 0 && noLane.length === 0 ? true : missing.concat(noLane.map((l) => `${l}:{lane}`)).join(',');
+})());
+
 check('beta locales: no key that English does not ship', (() => {
   const bad = Object.values(beta).flatMap((dict) => Object.keys(dict)).filter((k) => !(k in en));
   return bad.length === 0 ? true : [...new Set(bad)].join(',');

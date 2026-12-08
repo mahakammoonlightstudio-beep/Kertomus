@@ -475,6 +475,13 @@ button.small.ghost.active { color: var(--accent); background: var(--accent-soft)
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .cc-prov { color: var(--text-faint); }
+.cc-local {
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 1px 7px; border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--ok) 45%, var(--border));
+  color: var(--ok); font-size: 9.5px; font-weight: 650;
+  letter-spacing: 0.05em; text-transform: uppercase; white-space: nowrap;
+}
 .cap-dot {
   display: inline-flex; align-items: center; justify-content: center;
   width: 18px; height: 18px; border-radius: 50%;
@@ -956,7 +963,7 @@ button { transition: background 0.12s ease, border-color 0.12s ease, color 0.12s
    the whole content pane outside the window. minmax(0,1fr) lets it shrink and
    lets the content's own wrap/ellipsis rules do their job. */
 .settings-layout { grid-template-columns: 232px minmax(0, 1fr); }
-@media (max-width: 760px) {
+@media (max-width: 980px) {
   .settings-layout { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
   .settings-nav { flex-direction: row; flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; gap: 6px; padding-bottom: 6px; }
   .settings-nav > h2, .settings-nav .settings-group-label { display: none; }
@@ -966,7 +973,7 @@ button { transition: background 0.12s ease, border-color 0.12s ease, color 0.12s
 
 /* Stacked Settings header, take two: buttons become chips that wrap, instead
    of a single scrolling row whose fixed height clipped the search box. */
-@media (max-width: 760px) {
+@media (max-width: 980px) {
   .settings-nav { flex-wrap: wrap; overflow: visible; overflow-x: visible; overflow-y: visible; }
   .settings-nav > h2 { display: none; }
   .settings-nav .settings-group { display: contents; }

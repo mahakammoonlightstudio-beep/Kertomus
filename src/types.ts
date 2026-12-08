@@ -14,6 +14,9 @@ export interface Provider {
   models: string | string[];
   created_at?: number;
   kind?: 'auto' | 'openai' | 'anthropic';
+  /** 1/true = treat this endpoint as a local model host even when its Base URL
+   *  is public (a tunnel, a LAN box behind a domain, or a remote Ollama). */
+  local?: boolean | number;
 }
 
 export type WorkFormat = 'short-story' | 'novel' | 'book' | 'fanfic' | 'script';
@@ -412,7 +415,7 @@ export interface GenerateRequest {
   chatId?: string;
   /** The renderer names the provider; the main process resolves the stored
    *  base URL and API key itself, so neither is trusted from this payload. */
-  provider: { id: string; name?: string; baseUrl?: string; apiKey?: string; enabled?: boolean; models?: string[]; kind?: string };
+  provider: { id: string; name?: string; baseUrl?: string; apiKey?: string; enabled?: boolean; models?: string[]; kind?: string; local?: boolean | number };
   model: string;
   messages: { role: 'system' | 'user' | 'assistant' | 'tool'; content: string; tool_calls?: any[]; tool_call_id?: string }[];
   temperature?: number;
@@ -420,6 +423,8 @@ export interface GenerateRequest {
   topP?: number;
   thinkingEnabled?: boolean;
   thinkingBudget?: number;
+  /** Per-chat thinking level; local servers map it to reasoning_effort. */
+  thinkingLevel?: 'auto' | 'off' | 'low' | 'medium' | 'high' | 'max';
   toolsEnabled?: boolean;
   projectId?: string | null;
   /** Which tool set the main process may advertise/run (v1.3.5). */

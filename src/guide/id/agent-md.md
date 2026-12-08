@@ -6,7 +6,7 @@ order: 7
 
 # agent.md
 
-agent.md adalah file instruksi permanenmu. Ia masuk ke setiap chat dengan label *Agent instructions (highest priority after the system prompt)*.
+agent.md adalah file instruksi permanenmu. Ada dua jalur: **API AI** untuk provider cloud dan **Local AI** untuk model yang berjalan di mesin ini atau LAN-mu. Jalurnya mengikuti Base URL provider yang dipilih, dan provider juga bisa ditandai **Server model lokal** di Pengaturan → AI Providers, jadi Ollama remote di balik tunnel atau domain tetap memakai file lokal yang lebih ringkas, bukan file cloud.
 
 ## Isi yang cocok
 - Aturan suara dan craft yang berlaku untuk semua tulisanmu.
@@ -27,9 +27,11 @@ Yang **tidak** cocok: fakta cerita (story bible), alur kerja yang bisa dipakai u
 Saat dua aturan bertabrakan, yang lebih tinggi menang; model diminta menyebutnya dalam satu baris alih-alih memilih diam-diam.
 
 ## Mengedit
-[[settings:agentmd]]: edit, lalu **Pratinjau prompt** untuk melihat hasil gabungan. **Pulihkan bawaan** memuat teks bawaan, templat memberi titik awal novelis, editor, atau minimal, dan penghitung menunjukkan karakter serta perkiraan token.
+[[settings:agentmd]]: pilih **API AI** atau **Local AI**, edit, lalu **Pratinjau prompt** untuk melihat hasil gabungan. **Pulihkan bawaan** memuat teks bawaan jalur itu, templat API memberi titik awal novelis, editor, atau minimal, dan penghitung menunjukkan karakter serta perkiraan token. Jalur lokal sengaja dibuat pendek — setiap kata adalah token prompt di perangkatmu sendiri — dan membiarkannya kosong berarti agent.md tidak dikirim ke provider lokal.
 
-Draf bertahan saat berpindah bagian; **Buang** menghapusnya.
+Untuk server yang bukan di localhost atau LAN-mu (tunnel, domain di depan komputer rumah, Ollama remote), buka Pengaturan → AI Providers, centang **Server model lokal** pada provider itu, lalu simpan. Tanda ini bertahan setelah restart dan juga membuat Thinking mati mengirim `reasoning_effort` ke endpoint tersebut.
+
+Kedua jalur menyimpan drafnya sendiri saat kamu berpindah tab atau bagian; **Buang** menghapus draf yang sedang terbuka.
 
 ## Upgrade
-Saat versi baru membawa bawaan yang lebih baik, agent.md diganti **hanya jika masih persis sama dengan teks bawaan lama**. Ubah satu karakter saja, tidak ada yang disentuh — toast sekali memberi tahu bahwa bawaannya berubah.
+Bawaan API saat ini adalah **v3**: bukti dulu, konteks ringkas, tools canon, kebijakan memori, sitasi riset, dan kontrak rating. Saat versi baru membawa bawaan yang lebih baik, agent.md API diganti **hanya jika masih persis sama dengan teks bawaan lama** (v1 atau v2). Ubah satu karakter saja, tidak ada yang disentuh — toast sekali memberi tahu bahwa bawaannya berubah. Bawaan lokal diisi sekali; setelah itu milikmu.

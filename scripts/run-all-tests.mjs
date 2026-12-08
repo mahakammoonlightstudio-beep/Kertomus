@@ -74,6 +74,7 @@ const GROUPS = {
   ],
   'e2e-local': [
     'gui-test.mjs',       // boots vite+electron, drives the real UI (chat, tools, prompts)
+    'local-gui-test.mjs', // built app: remote-local provider, agent.md lanes, thinking banner
     'notes-gui-test.mjs', // boots vite+electron: chat tool isolation + chat/notes links
     'studio-gui-test.mjs', // boots vite+electron: v1.3.5 project studio, Bible rail import, focus mode
     'focus-test.mjs',     // boots vite+electron, keyboard-focus regression suite

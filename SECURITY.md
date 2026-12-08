@@ -180,7 +180,7 @@ future versions.
 ## Known residual risks
 
 No desktop app can honestly claim to be “totally safe”. These are the remaining
-boundaries in 1.3.5:
+boundaries in 1.3.6:
 
 - **A renderer compromise is serious.** CSP and DOMPurify are layered defences,
   not a proof. If script execution is achieved in the renderer, the attacker can

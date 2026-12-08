@@ -68,6 +68,8 @@ export function normProvider(p: any): Provider {
     apiKey: p.apiKey ?? p.api_key ?? '',
     hasKey: !!(p.hasKey ?? p.has_key),
     kind: p.kind || 'auto',
+    // A remote endpoint can be marked local by the user; the DB stores 0/1.
+    local: normBool(p.local),
     enabled: normBool(p.enabled),
     models: providerList(p.models)
   };
@@ -205,6 +207,8 @@ interface SettingsState {
   /** The quiet draft token/word estimate under the composer. */
   showTokenChips: boolean;
   agentMd: string;
+  /** Lean instructions used automatically for local/loopback providers. */
+  agentMdLocal: string;
   /** Author name written into EPUB metadata on export. */
   authorName: string;
   /** Search provider behind the agent's web_search tool (bring-your-own key). */
@@ -279,6 +283,7 @@ const SETTING_SANITIZERS: Record<string, (v: any) => any> = {
   sendOnEnter: (v) => boolOr(v, true),
   showTokenChips: (v) => boolOr(v, true),
   agentMd: (v) => strOr(v, ''),
+  agentMdLocal: (v) => strOr(v, ''),
   authorName: (v) => strOr(v, ''),
   webSearchProvider: (v) => (v === 'serper' || v === 'brave' ? v : 'exa'),
   webSearchApiKey: (v) => strOr(v, ''),
@@ -330,6 +335,7 @@ export const useSettings = create<SettingsState>((set, get) => ({
   sendOnEnter: true,
   showTokenChips: true,
   agentMd: '',
+  agentMdLocal: '',
   authorName: '',
   webSearchProvider: 'exa',
   webSearchApiKey: '',

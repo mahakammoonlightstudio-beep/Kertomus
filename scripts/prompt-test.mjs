@@ -12,7 +12,7 @@ import { loadTs } from './lib/load-ts.mjs';
 const {
   buildSystemPrompt, buildSkillsBlock, activeSkills, parseSkillsOff, parseSkillsOn, SKILLS_BLOCK_CHARS,
   parseSkillCommand, matchSkills, buildModeBlock, buildAgentBlock, CHAT_MODES,
-  buildNotesBlock, NOTES_BLOCK_CHARS
+  buildNotesBlock, NOTES_BLOCK_CHARS, pickAgentMd
 } = await loadTs('src/lib/prompt.ts');
 
 const results = [];
@@ -190,6 +190,19 @@ check('agent.md: injected under an explicit priority label',
   /^# Agent instructions \(highest priority after the system prompt\)\nAGENT-BODY$/.test(labelled), labelled.slice(0, 80));
 check('agent.md: whitespace-only text injects nothing',
   !/Agent instructions/.test(buildSystemPrompt({ agentMd: '   \n\t ' })));
+check('agent.md lane: loopback and LAN providers use the local prompt',
+  pickAgentMd('CLOUD', 'LOCAL', 'http://localhost:11434/v1') === 'LOCAL'
+  && pickAgentMd('CLOUD', 'LOCAL', 'http://192.168.1.40:1234/v1') === 'LOCAL'
+  && pickAgentMd('CLOUD', 'LOCAL', 'http://172.20.0.5:8000/v1') === 'LOCAL');
+check('agent.md lane: hosted providers keep the cloud prompt',
+  pickAgentMd('CLOUD', 'LOCAL', 'https://api.openai.com/v1') === 'CLOUD'
+  && pickAgentMd('CLOUD', 'LOCAL', '') === 'CLOUD');
+check('agent.md lane: a provider marked local uses the local prompt on a public URL',
+  pickAgentMd('CLOUD', 'LOCAL', 'https://ollama.example.com/v1', true) === 'LOCAL'
+  && pickAgentMd('CLOUD', 'LOCAL', 'https://ollama.example.com/v1', 1) === 'LOCAL'
+  && pickAgentMd('CLOUD', 'LOCAL', 'https://ollama.example.com/v1', false) === 'CLOUD');
+check('agent.md lane: an empty local file sends nothing for a local provider',
+  pickAgentMd('CLOUD', '', 'http://127.0.0.1:11434/v1') === '');
 
 const failed = results.filter((r) => !r.ok).length;
 console.log(`\n${failed === 0 ? `ALL PROMPT TESTS PASSED (${results.length})` : `${failed} CHECK(S) FAILED`}`);

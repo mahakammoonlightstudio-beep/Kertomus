@@ -20,13 +20,13 @@ import {
   buildAttachmentPrompt, attachmentBytes, formatBytes,
   MAX_CHAT_FILES, MAX_CHAT_FILE_BYTES, MAX_CHAT_TOTAL_BYTES
 } from '../lib/chatFiles';
-import { inferCacheProfile, replyBudget, resolveThinking, thinkingSupport } from '../lib/modelCaps';
+import { inferCacheProfile, isLocalEndpoint, replyBudget, resolveThinking, thinkingSupport } from '../lib/modelCaps';
 import { describeToolStep } from '../lib/toolProgress';
 import type { ToolStep } from '../lib/toolProgress';
 import { shortcutById, matchesCombo } from '../lib/shortcuts';
 import {
   buildSystemPrompt as composeSystemPrompt, parseSkillsOff, parseSkillsOn,
-  parseSkillCommand, matchSkills, ChatMode, CHAT_MODES, isChatMode
+  parseSkillCommand, matchSkills, pickAgentMd, ChatMode, CHAT_MODES, isChatMode
 } from '../lib/prompt';
 import { MessageBubble } from './chat/MessageBubble';
 import { StreamingBubble } from './chat/StreamingBubble';
@@ -295,6 +295,9 @@ export function ChatView({ workspace = 'chat' }: { workspace?: 'chat' | 'agent' 
   // system prompt until cleared (null = no goal).
   const [goal, setGoal] = useState<string | null>(null);
   useEffect(() => { setGoal(null); }, [activeChatId]);
+  // Set when a local server streams reasoning even though Thinking is off.
+  const [localThinkIgnored, setLocalThinkIgnored] = useState(false);
+  useEffect(() => { setLocalThinkIgnored(false); }, [activeChatId]);
   // Working mode + agent mode are per-chat rows. Local state makes the switch
   // instant; the row is the source of truth on the next load.
   // null = no local choice yet (read the row); 'none' = the user turned modes
@@ -433,6 +436,7 @@ export function ChatView({ workspace = 'chat' }: { workspace?: 'chat' | 'agent' 
     // reset overrides that aren't persisted per chat
     setOvTemp(null); setOvMaxTok(null); setOvTopP(null);
     setThinkOn(null); setThinkBudget(null); setThinkLevel(null); setMemOn(null);
+    setLocalThinkIgnored(false);
     setChatMode(null);
     setHasOlder(false);
     dbCall<{ rows: Message[]; hasMore: boolean }>('getMessagePage', { chatId: chat.id, limit: MESSAGE_PAGE }).then((page) => {
@@ -578,6 +582,9 @@ export function ChatView({ workspace = 'chat' }: { workspace?: 'chat' | 'agent' 
     enabledProviders.find((p) => (Array.isArray(p.models) ? p.models : []).includes(effModel || '')) || null;
   // Per-model tuning from the Edit-model modal (context/maxTokens/temp/topP/budget).
   const modelOv = getModelOverride(settings.modelOverrides, effProvider?.id, effModel);
+  // Local model hosts get the lean agent.md automatically (v1.3.6), so a
+  // loopback/LAN chat does not pay for the long cloud instructions.
+  const agentMdForProvider = pickAgentMd(settings.agentMd, settings.agentMdLocal, effProvider?.baseUrl, effProvider?.local);
 
   // ---- thinking capability (Task 4) -------------------------------------
   // Evidence comes from the persisted registry (rejected / probed) and falls
@@ -680,7 +687,7 @@ export function ChatView({ workspace = 'chat' }: { workspace?: 'chat' | 'agent' 
     return composeSystemPrompt({
       systemOverride: ovSystem,
       defaultSystem: settings.defaultSystem,
-      agentMd: settings.agentMd,
+      agentMd: agentMdForProvider,
       project,
       memories: state.memories.map((m) => m.content),
       memoryEnabled: memOn ?? settings.memoryEnabled,
@@ -856,7 +863,7 @@ export function ChatView({ workspace = 'chat' }: { workspace?: 'chat' | 'agent' 
       chatId,
       // The main process resolves the stored base URL and key by id.
       provider: {
-        id: provider.id, name: provider.name, baseUrl: provider.baseUrl,
+        id: provider.id, name: provider.name, baseUrl: provider.baseUrl, local: !!provider.local,
         enabled: true, models: provider.models as string[], kind: (provider as any).kind
       },
       model: effModel,
@@ -871,6 +878,7 @@ export function ChatView({ workspace = 'chat' }: { workspace?: 'chat' | 'agent' 
       // window so "thinking" cannot starve the actual answer.
       thinkingEnabled: thinkResolved.enabled,
       thinkingBudget: thinkResolved.budget,
+      thinkingLevel: activeThinkLevel,
       toolsEnabled: toolsActive,
       toolScope: chatAgentOn ? 'agent' : 'chat',
       webSearch: webSearchOn,
@@ -880,6 +888,7 @@ export function ChatView({ workspace = 'chat' }: { workspace?: 'chat' | 'agent' 
     };
 
     reqIdRef.current = req.reqId;
+    setLocalThinkIgnored(false);
     setStreaming(true);
     setStreamingTurn(userMsg.id);
     setStreamText('');
@@ -1046,6 +1055,13 @@ export function ChatView({ workspace = 'chat' }: { workspace?: 'chat' | 'agent' 
     const finalText = (res.ok ? res.data?.text : '') || accText;
     const finalThink = (res.ok ? res.data?.thinking : '') || accThink;
     const toolsUsed = res.ok ? (res.data?.toolsUsed?.length ? res.data.toolsUsed : accTools) : accTools;
+    // A local server that still streams reasoning with Thinking off is either
+    // older than the reasoning_effort switch or ignoring it. Tell the user
+    // instead of silently burning their tokens again next message.
+    if (!userAborted && !aborted && !thinkResolved.enabled && finalThink
+      && isLocalEndpoint(provider.baseUrl, provider.local) && activeChatIdRef.current === chatId) {
+      setLocalThinkIgnored(true);
+    }
 
     // Only surface the reply if the user is still viewing this chat.
     const stillHere = activeChatIdRef.current === chatId;
@@ -1588,7 +1604,7 @@ export function ChatView({ workspace = 'chat' }: { workspace?: 'chat' | 'agent' 
     return estimateTokens(buildSystemPrompt(chat));
   }, [
     chat?.id, chat?.project_id, ovSystem, attachments, goal,
-    settings.defaultSystem, settings.agentMd, settings.memoryEnabled,
+    settings.defaultSystem, agentMdForProvider, settings.memoryEnabled,
     settings.defaultStyleId, memOn, webSearchOn, notes,
     chatAgentOn, chatModeOn, chat?.skills_on, selectedToolCategories, allowMcp, mcpToolNames
   ]);
@@ -1601,7 +1617,7 @@ export function ChatView({ workspace = 'chat' }: { workspace?: 'chat' | 'agent' 
   const contextWindow = modelOv?.context ?? capsRecord?.caps?.contextTokens ?? 0;
   const contextPct = contextWindow > 0 ? Math.min(100, Math.round((contextUsedTokens / contextWindow) * 100)) : 0;
   const cacheProfile = inferCacheProfile(effModel || '', {
-    kind: (effProvider as any)?.kind || 'auto', baseUrl: effProvider?.baseUrl
+    kind: (effProvider as any)?.kind || 'auto', baseUrl: effProvider?.baseUrl, local: effProvider?.local
   });
   const cacheTitle = cacheProfile.mode === 'none'
     ? t('header.cacheNone')
@@ -1742,6 +1758,11 @@ export function ChatView({ workspace = 'chat' }: { workspace?: 'chat' | 'agent' 
           {effModel && effProvider && (
             <span className="cc-model" title={`${effProvider.name} · ${effModel}`}>
               {effModel}<span className="cc-prov"> · {effProvider.name}</span>
+            </span>
+          )}
+          {effProvider && isLocalEndpoint(effProvider.baseUrl, effProvider.local) && (
+            <span className="cc-local" data-testid="chat-local-badge" title={t('chat.localBadgeHint').replace('{lane}', t('providers.laneLocal'))}>
+              <Icon name="cpu" size={10} /> {t('chat.localBadge')}
             </span>
           )}
           <span
@@ -1967,6 +1988,16 @@ export function ChatView({ workspace = 'chat' }: { workspace?: 'chat' | 'agent' 
             title={canScrollDown ? t('chat.scrollDown') : t('chat.scrollBottom')}
           >
             <Icon name={canScrollDown ? 'chevronDown' : 'download'} size={16} style={{ transform: 'rotate(-90deg)' }} />
+          </button>
+        </div>
+      )}
+
+      {localThinkIgnored && (
+        <div className="local-think-note" role="status">
+          <Icon name="brain" size={13} />
+          <span>{t('think.localIgnored')}</span>
+          <button className="ghost small" onClick={() => setLocalThinkIgnored(false)} title={t('think.dismiss')} aria-label={t('think.dismiss')}>
+            <Icon name="x" size={12} />
           </button>
         </div>
       )}

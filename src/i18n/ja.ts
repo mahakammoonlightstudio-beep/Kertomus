@@ -548,6 +548,14 @@ export const ja: Record<string, string> = {
   'providers.name': '名前',
   'providers.baseUrl': 'ベースURL（通常は /v1 で終わります）',
   'providers.apiKey': 'APIキー',
+  'providers.local': 'ローカルモデルサーバー',
+  'providers.localHint': '自分で動かしているサーバー（リモートの Ollama、トンネル、ドメイン越しの LAN マシン）を指定します。軽量な Local AI プロンプトと推論コントロールが使われます。クラウド API ではオフのままにしてください。',
+  'providers.promptLane': 'プロンプトレーン',
+  'providers.laneApi': 'API AI · 完全プロンプト',
+  'providers.laneLocal': 'Local AI · 軽量プロンプト',
+  'providers.laneHint': 'このプロバイダーで各チャットが使う agent.md レーン。',
+  'chat.localBadge': 'ローカル',
+  'chat.localBadgeHint': 'ローカルモデルサーバー · プロンプトレーン: {lane}。推論は Thinking スイッチに従います。',
   'providers.fetch': 'モデルを取得',
   'providers.delete': 'プロバイダーを削除',
   'providers.test': '保存して試す',
@@ -700,5 +708,13 @@ export const ja: Record<string, string> = {
   'empty.chaptersTitle': '白紙の原稿',
   'empty.chaptersSub': '本は一ページから始まります。最初の章を作って書き始めましょう。',
   'empty.flowTitle': 'ボードには本が必要です',
-  'empty.flowSub': 'ストーリーフローはプロジェクトの中にあります。まず本を作り、三幕を組み立てましょう。'
+  'empty.flowSub': 'ストーリーフローはプロジェクトの中にあります。まず本を作り、三幕を組み立てましょう。',
+
+  // ---- ローカル AI (v1.3.6) ----
+  'agentmd.modeApi': 'API AI',
+  'agentmd.modeLocal': 'ローカル AI',
+  'agentmd.localSub': 'ローカルモデル向けの短いプロンプト。選択中のプロバイダーが localhost、LAN、またはローカルとしてマークされているときに自動で使われます。',
+  'agentmd.localHint': 'ローカルサーバーはすべての語をプロンプトトークンとして処理します。このファイルはローカルプロバイダーとローカルとしてマークしたプロバイダーの API プロンプトの代わりに使われるので、短く保ってください。空欄ならローカルでは agent.md を送りません。',
+  'think.localIgnored': 'Thinking をオフにしても、このローカルサーバーは推論を出力しました。reasoning 制御に対応した最新の Ollama（またはローカルサーバー）に更新するか、推論しないモデルを選んでください。',
+  'think.dismiss': '閉じる'
 };

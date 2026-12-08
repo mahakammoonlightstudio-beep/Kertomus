@@ -26,7 +26,7 @@ const { readCachedTokens } = require('../dist-electron/ai.js');
 
 const {
   inferThinkingSupport, inferCacheProfile, inferModelCaps, cacheCapacity,
-  thinkingSupport, resolveThinking, resolveModelProfile, THINKING_EVIDENCE_TTL_MS
+  thinkingSupport, resolveThinking, resolveModelProfile, isLocalEndpoint, THINKING_EVIDENCE_TTL_MS
 } = await loadTs('src/lib/modelCaps.ts');
 
 const results = [];
@@ -61,6 +61,30 @@ for (const [model, kind, expected] of thinkingCases) {
   const got = inferThinkingSupport(model, kind);
   check(`thinking: ${model || '(empty)'} -> ${expected}`, got === expected, `got ${got}`);
 }
+
+// ------------------------------------------------------- local endpoints ---
+check('local: loopback, LAN and .local hosts are local',
+  isLocalEndpoint('http://localhost:11434/v1')
+  && isLocalEndpoint('http://127.0.0.1:1234/v1')
+  && isLocalEndpoint('http://192.168.1.40:8080/v1')
+  && isLocalEndpoint('http://10.0.0.7:11434')
+  && isLocalEndpoint('http://172.20.1.2:8000/v1')
+  && isLocalEndpoint('http://ollama.local:11434/v1')
+  && isLocalEndpoint('localhost:11434'));
+check('local: hosted APIs stay hosted',
+  !isLocalEndpoint('https://api.openai.com/v1')
+  && !isLocalEndpoint('https://openrouter.ai/api/v1')
+  && !isLocalEndpoint('https://172.15.0.1/v1')
+  && !isLocalEndpoint(''));
+check('local: LAN providers report no prompt cache',
+  inferCacheProfile('aurum-2b:latest', { baseUrl: 'http://192.168.1.40:1234/v1' }).mode === 'none');
+check('local: a provider marked local counts even on a public host',
+  isLocalEndpoint('https://ollama.example.com/v1', true)
+  && isLocalEndpoint('https://ollama.example.com/v1', 1)
+  && !isLocalEndpoint('https://ollama.example.com/v1', false));
+check('local: a marked host reports no prompt cache and no cache capacity',
+  inferCacheProfile('remote-model', { baseUrl: 'https://ollama.example.com/v1', local: true }).mode === 'none'
+  && resolveModelProfile({ model: 'remote-model', baseUrl: 'https://ollama.example.com/v1', local: true }).cacheCapacityTokens === 0);
 
 // ------------------------------------------------ evidence-based support ---
 // The UI may not claim "no" just because a plain probe lacked a reasoning

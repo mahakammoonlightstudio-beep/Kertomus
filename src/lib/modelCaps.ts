@@ -35,10 +35,30 @@ const OPENAI_CACHE = profile('auto', 1024, 300);
 const DEEPSEEK_CACHE = profile('auto', 64, 3600);
 const GEMINI_CACHE = profile('auto', 1024, 300);
 
-/** Local endpoints don't bill prompt tokens and have no cache to report. */
-function isLocalEndpoint(baseUrl?: string): boolean {
-  if (!baseUrl) return false;
-  return /(^|\/\/)(localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1\])(:|\/|$)/i.test(baseUrl);
+/**
+ * Loopback and LAN endpoints are local model hosts (Ollama, LM Studio,
+ * llama.cpp, vLLM). They don't bill prompt tokens, have no cache to report, and
+ * get the lean local agent.md instead of the cloud one.
+ *
+ * `local` is the user's explicit override for a remote host: a tunnel, a LAN
+ * box behind a domain, or a remote Ollama that does not look local by address.
+ */
+export function isLocalEndpoint(baseUrl?: string, local?: boolean | number): boolean {
+  if (local === true || local === 1) return true;
+  const raw = String(baseUrl || '').trim();
+  if (!raw) return false;
+  let host: string;
+  try {
+    host = new URL(raw.includes('://') ? raw : `http://${raw}`).hostname.toLowerCase();
+  } catch {
+    return false;
+  }
+  host = host.replace(/^\[|\]$/g, '');
+  if (host === 'localhost' || host === '::1' || host === '0.0.0.0') return true;
+  if (host === 'host.docker.internal' || host.endsWith('.local') || host.endsWith('.localhost')) return true;
+  if (/^127\./.test(host) || /^10\./.test(host) || /^192\.168\./.test(host)) return true;
+  const private172 = host.match(/^172\.(\d{1,3})\./);
+  return !!private172 && Number(private172[1]) >= 16 && Number(private172[1]) <= 31;
 }
 
 export function inferThinkingSupport(model: string, kind: string = 'auto'): ThinkingSupport {
@@ -74,10 +94,10 @@ export function inferThinkingSupport(model: string, kind: string = 'auto'): Thin
   return 'unknown';
 }
 
-export function inferCacheProfile(model: string, opts: { kind?: string; baseUrl?: string } = {}): ModelCacheProfile {
+export function inferCacheProfile(model: string, opts: { kind?: string; baseUrl?: string; local?: boolean | number } = {}): ModelCacheProfile {
   const id = String(model || '').toLowerCase();
   const kind = opts.kind || 'auto';
-  if (isLocalEndpoint(opts.baseUrl)) return NONE;
+  if (isLocalEndpoint(opts.baseUrl, opts.local)) return NONE;
 
   if (kind === 'anthropic' || /claude|anthropic/.test(id)) {
     // cache_control is documented for Claude 3.5+ / 4.x. Older ids (and opaque
@@ -95,7 +115,7 @@ export function inferCacheProfile(model: string, opts: { kind?: string; baseUrl?
 
 export function inferModelCaps(
   model: string,
-  opts: { kind?: string; baseUrl?: string } = {}
+  opts: { kind?: string; baseUrl?: string; local?: boolean | number } = {}
 ): ModelInference {
   return {
     thinking: inferThinkingSupport(model, opts.kind),
@@ -216,6 +236,7 @@ export function resolveModelProfile(opts: {
   model: string;
   kind?: string;
   baseUrl?: string;
+  local?: boolean | number;
   record?: ModelCapsRecord | null;
   override?: { context?: number; maxTokens?: number } | null;
   defaultMaxTokens?: number;
@@ -251,7 +272,7 @@ export function resolveModelProfile(opts: {
   const freshObservation = observed && observedAt && now - observedAt <= THINKING_EVIDENCE_TTL_MS ? observed : null;
   const observedTokens = freshObservation ? Math.max(0, Math.round(Number(freshObservation.cachedTokens) || 0)) : null;
 
-  const cache = inferCacheProfile(opts.model, { kind: opts.kind, baseUrl: opts.baseUrl });
+  const cache = inferCacheProfile(opts.model, { kind: opts.kind, baseUrl: opts.baseUrl, local: opts.local });
 
   return {
     contextTokens,

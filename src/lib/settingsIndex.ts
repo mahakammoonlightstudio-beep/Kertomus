@@ -81,7 +81,7 @@ export const SETTINGS_INDEX: SettingsEntry[] = [
   // ---- AI ----
   { id: 'set-smart-setup', section: 'providers', labelKey: 'smart.title', keywords: ['setup', 'wizard', 'preset', 'api key', 'connect', 'provider', 'hubungkan', 'kunci'] },
   { id: 'set-provider-preset', section: 'providers', labelKey: 'providers.presets', keywords: ['preset', 'openai', 'anthropic', 'deepseek', 'gemini', 'local', 'ollama', 'provider'] },
-  { id: 'set-provider-add', section: 'providers', labelKey: 'providers.add', keywords: ['add provider', 'new provider', 'tambah provider', 'endpoint'] },
+  { id: 'set-provider-add', section: 'providers', labelKey: 'providers.add', keywords: ['add provider', 'new provider', 'tambah provider', 'endpoint', 'local host', 'remote ollama', 'tunnel', 'server lokal', 'hemat token'] },
   { id: 'set-provider-verify-all', section: 'providers', labelKey: 'providers.verifyAll', keywords: ['verify', 'test', 'health', 'probe', 'uji', 'cek'] },
   { id: 'set-default-model', section: 'models', labelKey: 'models.default', keywords: ['default model', 'model default', 'auto', 'choose model', 'pilih model'] },
   { id: 'set-smart-defaults', section: 'models', labelKey: 'models.smartDefaults', keywords: ['smart', 'auto tune', 'pintar', 'otomatis'] },
@@ -107,7 +107,7 @@ export const SETTINGS_INDEX: SettingsEntry[] = [
   // ---- Chat craft ----
   { id: 'set-default-style', section: 'styles', labelKey: 'style.active', keywords: ['style', 'persona', 'tone', 'voice', 'gaya', 'nada'] },
   { id: 'set-skills-list', section: 'skills', labelKey: 'settings.skills', keywords: ['skills', 'beta reader', 'editor', 'keahlian'] },
-  { id: 'set-agentmd-editor', section: 'agentmd', labelKey: 'agentmd.title', keywords: ['agent.md', 'instructions', 'rules', 'aturan', 'instruksi'] },
+  { id: 'set-agentmd-editor', section: 'agentmd', labelKey: 'agentmd.title', keywords: ['agent.md', 'instructions', 'rules', 'aturan', 'instruksi', 'local ai', 'lokal', 'hemat', 'token'] },
   // ---- Appearance ----
   { id: 'set-theme', section: 'appearance', labelKey: 'appearance.theme', keywords: ['theme', 'dark', 'light', 'tema', 'gelap', 'terang'] },
   { id: 'set-accent', section: 'appearance', labelKey: 'appearance.accent', keywords: ['accent', 'color', 'warna', 'aksen'] },
