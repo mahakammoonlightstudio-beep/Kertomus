@@ -20,6 +20,24 @@
     <xhtml:link rel="alternate" hreflang="x-default" href="https://mahakammoonlightstudio-beep.github.io/Kertomus/" />
   </url>
   <url>
+    <loc>https://mahakammoonlightstudio-beep.github.io/Kertomus/releases/</loc>
+    <lastmod>2026-12-09</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://mahakammoonlightstudio-beep.github.io/Kertomus/releases/" />
+    <xhtml:link rel="alternate" hreflang="id" href="https://mahakammoonlightstudio-beep.github.io/Kertomus/id/releases/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://mahakammoonlightstudio-beep.github.io/Kertomus/releases/" />
+  </url>
+  <url>
+    <loc>https://mahakammoonlightstudio-beep.github.io/Kertomus/id/releases/</loc>
+    <lastmod>2026-12-09</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://mahakammoonlightstudio-beep.github.io/Kertomus/releases/" />
+    <xhtml:link rel="alternate" hreflang="id" href="https://mahakammoonlightstudio-beep.github.io/Kertomus/id/releases/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://mahakammoonlightstudio-beep.github.io/Kertomus/releases/" />
+  </url>
+  <url>
     <loc>https://mahakammoonlightstudio-beep.github.io/Kertomus/releases/1.3.6.html</loc>
     <lastmod>2026-12-09</lastmod>
     <changefreq>yearly</changefreq>

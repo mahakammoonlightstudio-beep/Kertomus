@@ -1183,6 +1183,60 @@ h1, h2, h3 {
   line-height: 1.7;
 }
 
+/* ---------- release archive ---------- */
+
+.release-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.release-row {
+  padding: 30px 0;
+  border-top: 1px solid var(--line);
+}
+.release-row:last-child { border-bottom: 1px solid var(--line); }
+.release-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.release-version { color: var(--gold-2); font-weight: 700; }
+.release-row h2 {
+  margin: 0 0 8px;
+  font-size: clamp(24px, 3vw, 32px);
+  line-height: 1.15;
+}
+.release-row p {
+  margin: 0 0 12px;
+  color: var(--paper-2);
+  font-size: 14px;
+  line-height: 1.7;
+}
+.release-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+.release-links a {
+  color: var(--gold-2);
+  text-decoration: none;
+}
+.release-links a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
 /* ---------- reveal ---------- */
 
 .reveal {

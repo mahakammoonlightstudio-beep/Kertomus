@@ -1,0 +1,131 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+  <channel>
+    <title>Kertomus — release announcements</title>
+    <link>https://mahakammoonlightstudio-beep.github.io/Kertomus/releases/</link>
+    <description>New builds, local reasoning, and the occasional seventh shelf. Release announcements from Mahakam Moonlight Studio.</description>
+    <language>en</language>
+    <lastBuildDate>Wed, 09 Dec 2026 00:48:22 +0000</lastBuildDate>
+    <copyright>© 2026 Mahakam Moonlight Studio</copyright>
+    <generator>Kertomus static site</generator>
+    <ttl>1440</ttl>
+    <atom:link href="https://mahakammoonlightstudio-beep.github.io/Kertomus/feed.xml" rel="self" type="application/rss+xml" />
+
+    <item>
+      <title>Kertomus 1.3.6 — The Local Reasoning Edition</title>
+      <link>https://mahakammoonlightstudio-beep.github.io/Kertomus/releases/1.3.6.html</link>
+      <guid isPermaLink="true">https://mahakammoonlightstudio-beep.github.io/Kertomus/releases/1.3.6.html</guid>
+      <pubDate>Wed, 09 Dec 2026 00:48:22 +0000</pubDate>
+      <category>release</category>
+      <description>Thinking off now reaches Ollama and every local server. Local AI gets its own lean agent.md lane, local providers carry a badge, and an older server that ignores the switch is called out.</description>
+    </item>
+
+    <item>
+      <title>Kertomus 1.3.5 — The Project Studio Edition</title>
+      <link>https://github.com/mahakammoonlightstudio-beep/Kertomus/releases/tag/v1.3.5</link>
+      <guid isPermaLink="true">https://github.com/mahakammoonlightstudio-beep/Kertomus/releases/tag/v1.3.5</guid>
+      <pubDate>Sun, 06 Dec 2026 09:23:53 +0000</pubDate>
+      <category>release</category>
+      <description>Project studio, covers, Story Bible Markdown, and planning notes inside Chat.</description>
+    </item>
+
+    <item>
+      <title>Kertomus 1.3.1 — The Kertomus edition</title>
+      <link>https://github.com/mahakammoonlightstudio-beep/Kertomus/releases/tag/v1.3.1</link>
+      <guid isPermaLink="true">https://github.com/mahakammoonlightstudio-beep/Kertomus/releases/tag/v1.3.1</guid>
+      <pubDate>Mon, 16 Nov 2026 02:09:21 +0000</pubDate>
+      <category>release</category>
+      <description>A new name and mark, three desks, two signature themes, more voices, and signed Linux builds.</description>
+    </item>
+
+    <item>
+      <title>OpenPlot AI 1.3.0</title>
+      <link>https://github.com/mahakammoonlightstudio-beep/Kertomus/releases/tag/v1.3.0</link>
+      <guid isPermaLink="true">https://github.com/mahakammoonlightstudio-beep/Kertomus/releases/tag/v1.3.0</guid>
+      <pubDate>Thu, 12 Nov 2026 02:44:05 +0000</pubDate>
+      <category>release</category>
+      <description>Separate libraries, Time Machine snapshots, Revision Timeline, Skill Lab, portable export, and quick switch.</description>
+    </item>
+
+    <item>
+      <title>OpenPlot AI v1.2.5 — the quiet studio</title>
+      <link>https://github.com/mahakammoonlightstudio-beep/Kertomus/releases/tag/v1.2.5</link>
+      <guid isPermaLink="true">https://github.com/mahakammoonlightstudio-beep/Kertomus/releases/tag/v1.2.5</guid>
+      <pubDate>Mon, 09 Nov 2026 06:00:58 +0000</pubDate>
+      <category>release</category>
+      <description>Home first, tools that stay out of the answer, working web research, and version arrows below the bubble.</description>
+    </item>
+
+    <item>
+      <title>OpenPlot AI v1.2.3 — Studio UX + extensions</title>
+      <link>https://github.com/mahakammoonlightstudio-beep/Kertomus/releases/tag/v1.2.3</link>
+      <guid isPermaLink="true">https://github.com/mahakammoonlightstudio-beep/Kertomus/releases/tag/v1.2.3</guid>
+      <pubDate>Tue, 27 Oct 2026 07:21:41 +0000</pubDate>
+      <category>release</category>
+      <description>A studio UX rebuild, plus the MCP bridge and automations v2 in the same release.</description>
+    </item>
+
+    <item>
+      <title>OpenPlot AI v1.2.1 — Story Bible crash fix</title>
+      <link>https://github.com/mahakammoonlightstudio-beep/Kertomus/releases/tag/v1.2.1</link>
+      <guid isPermaLink="true">https://github.com/mahakammoonlightstudio-beep/Kertomus/releases/tag/v1.2.1</guid>
+      <pubDate>Sun, 25 Oct 2026 12:17:17 +0000</pubDate>
+      <category>release</category>
+      <description>The Story Bible crash fix, plus canon that refreshes after the agent writes.</description>
+    </item>
+
+    <item>
+      <title>OpenPlot AI v1.2.0 — Plot Smith &amp; Story Bible files</title>
+      <link>https://github.com/mahakammoonlightstudio-beep/Kertomus/releases/tag/v1.2.0</link>
+      <guid isPermaLink="true">https://github.com/mahakammoonlightstudio-beep/Kertomus/releases/tag/v1.2.0</guid>
+      <pubDate>Sat, 24 Oct 2026 05:25:14 +0000</pubDate>
+      <category>release</category>
+      <description>Plot Smith, Story Bible reference files, bulk import, and a lighter core.</description>
+    </item>
+
+    <item>
+      <title>OpenPlot AI v1.1.1 — crash fix for API key validation</title>
+      <link>https://github.com/mahakammoonlightstudio-beep/Kertomus/releases/tag/v1.1.1</link>
+      <guid isPermaLink="true">https://github.com/mahakammoonlightstudio-beep/Kertomus/releases/tag/v1.1.1</guid>
+      <pubDate>Thu, 01 Oct 2026 01:27:31 +0000</pubDate>
+      <category>release</category>
+      <description>A crash fix for API key validation against broken or hostile endpoints.</description>
+    </item>
+
+    <item>
+      <title>OpenPlot AI v1.1.0</title>
+      <link>https://github.com/mahakammoonlightstudio-beep/Kertomus/releases/tag/v1.1.0</link>
+      <guid isPermaLink="true">https://github.com/mahakammoonlightstudio-beep/Kertomus/releases/tag/v1.1.0</guid>
+      <pubDate>Wed, 30 Sep 2026 08:12:40 +0000</pubDate>
+      <category>release</category>
+      <description>Reply styles, attachment chips, drag and drop, token accounting, and new agent tools.</description>
+    </item>
+
+    <item>
+      <title>OpenPlot AI v1.0.2</title>
+      <link>https://github.com/mahakammoonlightstudio-beep/Kertomus/releases/tag/v1.0.2</link>
+      <guid isPermaLink="true">https://github.com/mahakammoonlightstudio-beep/Kertomus/releases/tag/v1.0.2</guid>
+      <pubDate>Tue, 29 Sep 2026 05:50:43 +0000</pubDate>
+      <category>release</category>
+      <description>Universal macOS binaries and a smaller arm64-only zip.</description>
+    </item>
+
+    <item>
+      <title>OpenPlot AI v1.0.1</title>
+      <link>https://github.com/mahakammoonlightstudio-beep/Kertomus/releases/tag/v1.0.1</link>
+      <guid isPermaLink="true">https://github.com/mahakammoonlightstudio-beep/Kertomus/releases/tag/v1.0.1</guid>
+      <pubDate>Tue, 29 Sep 2026 03:53:26 +0000</pubDate>
+      <category>release</category>
+      <description>Keyboard focus fixes and the macOS Intel disk image.</description>
+    </item>
+
+    <item>
+      <title>OpenPlot AI v1.0.0</title>
+      <link>https://github.com/mahakammoonlightstudio-beep/Kertomus/releases/tag/v1.0.0</link>
+      <guid isPermaLink="true">https://github.com/mahakammoonlightstudio-beep/Kertomus/releases/tag/v1.0.0</guid>
+      <pubDate>Mon, 28 Sep 2026 23:47:40 +0000</pubDate>
+      <category>release</category>
+      <description>The first public release, when the studio was still called OpenPlot AI.</description>
+    </item>
+  </channel>
+</rss>
