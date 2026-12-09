@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://mahakammoonlightstudio-beep.github.io/Kertomus/sitemap.xml

@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Kertomus 1.3.6 — Edisi Penalaran Lokal</title>
+  <meta name="description" content="Kertomus 1.3.6 membuat Thinking off benar-benar sampai ke Ollama dan server lokal, menambah jalur prompt Local AI yang ringkas, dan menandai provider lokal di seluruh studio.">
+  <meta name="theme-color" content="#15110d">
+  <link rel="canonical" href="https://mahakammoonlightstudio-beep.github.io/Kertomus/id/releases/1.3.6.html">
+  <link rel="icon" href="../../brand/kertomus-logo.jpeg" type="image/jpeg">
+  <link rel="preload" as="image" href="../../kertomus-banner.webp">
+
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="Kertomus">
+  <meta property="og:title" content="Kertomus 1.3.6 — Edisi Penalaran Lokal">
+  <meta property="og:description" content="Thinking off sekarang sampai ke Ollama dan server lokal. Local AI mendapat jalur prompt ringkas, lencana Local, dan fallback yang jujur saat server mengabaikan sakelar.">
+  <meta property="og:url" content="https://mahakammoonlightstudio-beep.github.io/Kertomus/id/releases/1.3.6.html">
+  <meta property="og:image" content="https://mahakammoonlightstudio-beep.github.io/Kertomus/kertomus-banner.webp">
+  <meta property="og:image:width" content="1400">
+  <meta property="og:image:height" content="788">
+  <meta property="article:published_time" content="2026-12-09">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Kertomus 1.3.6 — Edisi Penalaran Lokal">
+  <meta name="twitter:description" content="Thinking off sekarang sampai ke Ollama dan server lokal. Local AI mendapat jalur prompt ringkas dan lencana Local.">
+  <meta name="twitter:image" content="https://mahakammoonlightstudio-beep.github.io/Kertomus/kertomus-banner.webp">
+  <meta name="google-site-verification" content="8i0GIjvODZv3UsbCCm9QsIN7xqtuvUDfXWRcsjGam9U" />
+
+  <link rel="stylesheet" href="../../site.css">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "TechArticle",
+    "headline": "Kertomus 1.3.6 — Edisi Penalaran Lokal",
+    "description": "Thinking off sekarang sampai ke Ollama dan server lokal, dengan jalur prompt Local AI yang ringkas dan lencana provider lokal.",
+    "datePublished": "2026-12-09",
+    "dateModified": "2026-12-09",
+    "inLanguage": "id",
+    "url": "https://mahakammoonlightstudio-beep.github.io/Kertomus/id/releases/1.3.6.html",
+    "image": "https://mahakammoonlightstudio-beep.github.io/Kertomus/kertomus-banner.webp",
+    "author": { "@type": "Organization", "name": "Mahakam Moonlight Studio" },
+    "publisher": { "@type": "Organization", "name": "Mahakam Moonlight Studio" }
+  }
+  </script>
+</head>
+<body>
+  <a class="skip" href="#main">Lewati ke konten</a>
+
+  <header class="topbar">
+    <div class="wrap topbar-inner">
+      <a class="brand" href="../" aria-label="Beranda Kertomus">
+        <span class="brand-mark" aria-hidden="true">K</span>
+        <span class="brand-text">
+          <span class="brand-name">Kertomus</span>
+          <span class="brand-sub">Studio ceritamu</span>
+        </span>
+      </a>
+
+      <nav class="nav" id="site-nav" aria-label="Navigasi utama">
+        <a href="../#studio">Studio</a>
+        <a href="../#desk">Meja tulis</a>
+        <a href="../#handbook">Panduan</a>
+        <a href="../#download">Unduh</a>
+        <a class="nav-github" href="https://github.com/mahakammoonlightstudio-beep/Kertomus">GitHub ↗</a>
+        <span class="lang-switch" aria-label="Bahasa">
+          <a href="../../releases/1.3.6.html">EN</a>
+          <a href="../releases/1.3.6.html" aria-current="page">ID</a>
+        </span>
+      </nav>
+
+      <button class="menu-btn" type="button" aria-label="Buka menu" aria-controls="site-nav" aria-expanded="false">☰</button>
+    </div>
+  </header>
+
+  <div class="announce">
+    <div class="wrap">
+      <span><strong>v1.3.6</strong> — Edisi penalaran lokal sudah tiba.</span>
+      <a href="#download">Unduh rilisnya →</a>
+      <span class="long">Dulu OpenPlot AI · Dulu Inkwell</span>
+    </div>
+  </div>
+
+  <main id="main">
+    <section class="wrap post-hero">
+      <p class="eyebrow">Pengumuman rilis · 9 Desember 2026</p>
+      <h1>Sakelar thinking off sekarang sampai ke <em>model lokal</em>.</h1>
+      <p class="post-deck">
+        Kertomus 1.3.6 adalah edisi penalaran lokal. Mematikan thinking kini
+        mengirim kontrol penalaran ke Ollama, LM Studio, llama.cpp, dan server
+        lokal lain, jadi prompt pendek berhenti membayar kerja tersembunyi yang
+        tidak kamu minta.
+      </p>
+      <p class="post-meta">Kertomus 1.3.6 · Edisi Penalaran Lokal · Windows, macOS, Linux</p>
+      <div class="post-actions">
+        <a class="btn" href="#download">Unduh 1.3.6 ↓</a>
+        <a class="btn btn-ghost" href="https://github.com/mahakammoonlightstudio-beep/Kertomus/blob/main/CHANGELOG.md#136--2026-12-08">Baca changelog lengkap</a>
+      </div>
+    </section>
+
+    <article class="wrap post-body">
+      <p>
+        Kertomus memang sudah bisa diarahkan ke model lokal. Yang tidak ikut
+        terbawa adalah sakelar penalaran: jalur OpenAI-compatible tidak pernah
+        mengirim kontrol reasoning, jadi server tetap berpikir dengan default-nya
+        sendiri bahkan ketika composer bilang <strong>Mati</strong>.
+      </p>
+      <p>
+        1.3.6 menutup celah itu. Rilis ini juga memberi model lokal prompt yang
+        sesuai anggarannya, membuat pilihan lokal terlihat sebelum kamu menulis,
+        dan memberi tahu dengan jujur ketika server lama mengabaikan sakelar.
+      </p>
+
+      <h2>Sakelar yang akhirnya dituruti</h2>
+      <p>
+        Endpoint lokal sekarang menerima <code>reasoning_effort: "none"</code>
+        ketika thinking dimatikan. Balasan menjadi satu-satunya hal yang diminta
+        model untuk dihasilkan.
+      </p>
+      <ul>
+        <li><strong>Low, Medium, High, dan Max punya arti di lokal.</strong> Setiap level mengirim <code>reasoning_effort</code> yang sesuai; provider hosted tetap memakai perilaku lamanya.</li>
+        <li><strong>Auto tetap Auto.</strong> Default model dibiarkan apa adanya, bukan dipaksa ke satu level.</li>
+        <li><strong>Server lama tidak bisa memutus chat.</strong> Jika build lokal menolak field itu sebagai unknown atau unsupported, request diulang sekali tanpa field tersebut dan jawaban tetap datang.</li>
+        <li><strong>API hosted tidak tersentuh.</strong> Field hanya dikirim ke endpoint loopback atau LAN, tempat model cloud non-reasoning bisa menolaknya.</li>
+      </ul>
+      <div class="post-callout">
+        <strong>Kalau server mengabaikan Thinking off, chat akan bilang.</strong>
+        Saat reasoning masih mengalir dari server lokal, catatan yang bisa ditutup
+        menjelaskan bahwa server itu mungkin lebih lama dari kontrol penalaran dan
+        menyarankan update atau model non-reasoning. Tidak ada tagihan token kedua
+        secara diam-diam untuk hal yang sudah kamu matikan.
+      </div>
+
+      <h2>Dua jalur prompt, satu pengaturan</h2>
+      <p>
+        Settings → agent.md sekarang punya dua jalur independen: <strong>API AI</strong>
+        dan <strong>Local AI</strong>. Provider yang Base URL-nya loopback atau ada
+        di LAN otomatis memakai file Local AI yang ringkas, mencakup prioritas,
+        kejujuran tool, dan aturan prosa dalam sebagian kecil prompt cloud.
+      </p>
+      <p>
+        Kedua jalur menyimpan draf, save, dan restore secara terpisah, dan meter
+        konteks mencerminkan prompt yang benar-benar akan dikirim. Ollama remote
+        atau domain di depan komputer rumah bisa ditandai <strong>Local model host</strong>
+        untuk mendapat prompt ringkas dan kontrol penalaran yang sama. Membiarkan
+        file lokal kosong berarti tidak ada agent.md yang dikirim ke provider lokal,
+        bukan diam-diam jatuh kembali ke prompt cloud.
+      </p>
+
+      <h2>Lokal, kelihatan</h2>
+      <p>
+        Chat menampilkan lencana <strong>Local</strong> di samping model setiap kali
+        provider aktif bersifat lokal, dengan jalur agent.md aktif di tooltip-nya.
+        Setiap kartu provider menyebut jalur yang dikirim — <strong>API AI · full prompt</strong>
+        atau <strong>Local AI · lean prompt</strong> — dan picker model menandai
+        provider lokal di header grupnya. Pilihan itu terlihat sebelum pesan ditulis,
+        bukan ditemukan di log setelahnya.
+      </p>
+
+      <h2>Sisa rilis</h2>
+      <ul>
+        <li><strong>agent.md API v3.</strong> Jalur cloud mendapat evidence before assertion, context economy, canon tools, memory policy, research citations, dan rating contract. Upgrade hanya mengganti default v1 atau v2 yang persis dikirim; prompt yang sudah diedit, lane API yang sengaja dikosongkan, dan file Local AI tetap tidak berubah satu byte pun.</li>
+        <li><strong>Schema 19.</strong> Provider mendapat flag <code>local</code>. Provider lama default ke off; deteksi loopback dan LAN tetap bekerja tanpa flag itu.</li>
+        <li><strong>Jendela sempit yang lebih tenang.</strong> Di bawah 980px, Settings memindahkan navigasi ke atas konten alih-alih menyisakan panel provider ~300px, jadi nama provider dan Base URL tidak lagi terpotong di 900px.</li>
+      </ul>
+
+      <h2>Catatan upgrade</h2>
+      <ul>
+        <li>Provider yang sudah ada tidak diberi label ulang. Sebuah provider hanya menjadi lokal lewat deteksi loopback/LAN atau sakelar baru <strong>Local model host</strong>.</li>
+        <li>Hanya default API v1 atau v2 yang persis dikirim yang di-upgrade. Prompt kustom dan lane API yang sengaja dikosongkan tetap dipertahankan.</li>
+        <li>Lane Local AI dimulai dengan prompt ringkas bawaan. Kosongkan jika kamu ingin provider lokal tidak menerima agent.md sama sekali.</li>
+      </ul>
+
+      <h2 id="download">Unduh Kertomus 1.3.6</h2>
+      <p>
+        Installer untuk ketiga platform sudah tersedia. Kertomus gratis dan open
+        source; tidak ada akun dan tidak ada telemetri.
+      </p>
+      <div class="post-downloads">
+        <a class="post-download" href="https://github.com/mahakammoonlightstudio-beep/Kertomus/releases/download/v1.3.6/Kertomus-1.3.6-win-x64.exe">
+          <b>Windows · x64</b>
+          <span>Installer NSIS</span>
+          <small>Kertomus-1.3.6-win-x64.exe</small>
+        </a>
+        <a class="post-download" href="https://github.com/mahakammoonlightstudio-beep/Kertomus/releases/download/v1.3.6/Kertomus-1.3.6-mac-universal.dmg">
+          <b>macOS · universal</b>
+          <span>Disk image untuk Intel dan Apple silicon</span>
+          <small>Kertomus-1.3.6-mac-universal.dmg</small>
+        </a>
+        <a class="post-download" href="https://github.com/mahakammoonlightstudio-beep/Kertomus/releases/download/v1.3.6/Kertomus-1.3.6-linux-x86_64.AppImage">
+          <b>Linux · x64</b>
+          <span>AppImage</span>
+          <small>Kertomus-1.3.6-linux-x86_64.AppImage</small>
+        </a>
+        <a class="post-download" href="https://github.com/mahakammoonlightstudio-beep/Kertomus/releases/download/v1.3.6/Kertomus-1.3.6-linux-arm64.AppImage">
+          <b>Linux · arm64</b>
+          <span>AppImage</span>
+          <small>Kertomus-1.3.6-linux-arm64.AppImage</small>
+        </a>
+      </div>
+      <p class="post-footnote">
+        Zip portabel dan tarball, file <code>.zsync</code> AppImage, tanda tangan
+        GPG, serta manifes SHA-256 ada di
+        <a href="https://github.com/mahakammoonlightstudio-beep/Kertomus/releases/tag/v1.3.6">halaman rilis</a>.
+        Build Linux ditandatangani GPG. Build Windows tidak ditandatangani. Build
+        macOS tidak ditandatangani dan tidak dinotarisasi, jadi Gatekeeper meminta
+        konfirmasi saat pertama dijalankan.
+      </p>
+
+      <hr class="post-rule">
+
+      <p>
+        <strong>Catatan rilis lengkap:</strong>
+        <a href="https://github.com/mahakammoonlightstudio-beep/Kertomus/blob/main/CHANGELOG.md#136--2026-12-08">CHANGELOG.md §1.3.6</a> ·
+        <strong>Bandingkan:</strong>
+        <a href="https://github.com/mahakammoonlightstudio-beep/Kertomus/compare/v1.3.5...v1.3.6">v1.3.5...v1.3.6</a>
+      </p>
+      <p class="post-footnote">
+        Kertomus adalah studio penulisan local-first yang gratis dan open source
+        dari Mahakam Moonlight Studio. Tanpa akun. Tanpa telemetri. Lampunya
+        menahan atap.
+      </p>
+    </article>
+  </main>
+
+  <footer class="footer">
+    <div class="wrap">
+      <div class="footer-bottom">
+        <div>
+          © 2026 Mahakam Moonlight Studio · Lisensi MIT<br>
+          <a href="../">Kembali ke Kertomus</a> ·
+          <a href="../#download">Unduhan</a> ·
+          <a href="https://github.com/mahakammoonlightstudio-beep/Kertomus/blob/main/CHANGELOG.md">Changelog</a>
+        </div>
+        <div class="seventh">
+          <b>Ada rak ketujuh.</b><br>
+          Kami tidak akan menjelaskannya.
+        </div>
+      </div>
+    </div>
+  </footer>
+
+  <script src="../../site.js" defer></script>
+</body>
+</html>
