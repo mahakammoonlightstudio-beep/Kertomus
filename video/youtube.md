@@ -70,6 +70,13 @@ ai writing app, ai novel writing, ai book writer, story bible, novel writing sof
 
 Tag cadangan bila ada ruang: `electron app`, `writing workflow`, `story outline`.
 
+## Link
+
+<https://youtu.be/AeQfeNm-aYg>
+
+Sudah dipasang di `.film-note` kedua halaman landing, di README, dan disiapkan
+untuk `videoUrl` launch Product Hunt `1351155`.
+
 ## Setelah upload
 
 1. Tempel `video/kertomus-thumb.png` sebagai thumbnail.

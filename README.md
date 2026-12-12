@@ -39,8 +39,9 @@ three acts, write chapters, and watch the book grow — in one desktop window.
 31 seconds, no voice-over, three modes in one window: **Chat** with any model,
 **Agent** reads your Story Bible with tools, and **Writing** lets the AI editor
 rephrase a paragraph — one click puts it in the chapter, now 268 words.
-The 1080p file is [`video/kertomus-demo.mp4`](video/kertomus-demo.mp4); the film
-runs at the top of the [website](https://mahakammoonlightstudio-beep.github.io/Kertomus/).
+Watch it on [YouTube](https://youtu.be/AeQfeNm-aYg), or use the 1080p file
+[`video/kertomus-demo.mp4`](video/kertomus-demo.mp4). The film runs at the top of
+the [website](https://mahakammoonlightstudio-beep.github.io/Kertomus/).
 
 ## Start here
 
