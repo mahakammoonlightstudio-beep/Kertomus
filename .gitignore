@@ -27,3 +27,6 @@ Thumbs.db
 
 # local screenshot scratch (not shipped)
 .tmp-shots/
+
+# raw screen recordings (sources only, not shipped)
+video/2026-*.mp4

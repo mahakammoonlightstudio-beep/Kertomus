@@ -367,6 +367,51 @@ h1, h2, h3 {
   text-transform: uppercase;
 }
 
+/* ---------- demo film ---------- */
+
+.film { padding: 10px 0 56px; }
+
+.film-head { margin: 0 0 16px; }
+
+.film-head .kicker { margin: 0 0 10px; }
+
+.film-head h2 {
+  margin: 0;
+  font-family: var(--serif);
+  font-size: clamp(26px, 3.2vw, 42px);
+  font-weight: 400;
+  letter-spacing: -0.03em;
+}
+
+.film-frame {
+  margin: 0;
+  overflow: hidden;
+  border: 1px solid var(--line-strong);
+  border-radius: 3px;
+  background: var(--ink-2);
+  box-shadow: 0 24px 50px rgba(0, 0, 0, 0.35);
+}
+
+.film-frame video {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  background: #000;
+}
+
+.film-note {
+  margin: 12px 0 0;
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  line-height: 1.7;
+}
+
+.film-note a { color: var(--gold-2); }
+
+
 /* ---------- marquee ---------- */
 
 .strip {
