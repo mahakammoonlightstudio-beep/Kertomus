@@ -70,6 +70,7 @@ export function CommandPalette() {
       { id: 'story-agent', group: 'actions', label: t('app.agent'), icon: 'sparkle', run: () => navigate('story-agent') },
       { id: 'story', group: 'actions', label: t('app.story'), icon: 'book', run: () => navigate('story') },
       { id: 'chapters', group: 'actions', label: t('app.chapters'), icon: 'book', run: () => navigate('chapters') },
+      { id: 'revision', group: 'actions', label: t('revdesk.title'), icon: 'pencil', run: () => navigate('revision') },
       { id: 'flow', group: 'actions', label: t('app.flow'), icon: 'target', run: () => navigate('flow') },
       { id: 'stats', group: 'actions', label: t('app.stats'), icon: 'target', run: () => navigate('stats') },
       { id: 'dump', group: 'actions', label: t('dump.title'), icon: 'trash', run: () => navigate('dump') },

@@ -59,9 +59,11 @@ const api = {
   openExternal: (url: string) => ipcRenderer.invoke('shell:openExternal', url),
   exportMarkdown: (name: string, content: string) => ipcRenderer.invoke('export:markdown', name, content),
   exportFile: (name: string, content: string, kind: 'txt' | 'md' | 'json') => ipcRenderer.invoke('export:file', name, content, kind),
-  // EPUB is assembled in the main process (zlib); the renderer sends chapter data.
+  // EPUB and DOCX are assembled in the main process; the renderer sends chapter data.
   exportEpub: (name: string, author: string, chapters: { title: string; content: string }[], lang?: string) =>
     ipcRenderer.invoke('export:epub', name, author, chapters, lang),
+  exportDocx: (name: string, author: string, chapters: { title: string; content: string }[], preset?: 'submission' | 'beta' | 'ebook') =>
+    ipcRenderer.invoke('export:docx', name, author, chapters, preset),
   pickFiles: () => ipcRenderer.invoke('dialog:pickFiles'),
   // Cover art: the OS dialog grants exactly the file it returned, and the main
   // process hands back a data URL so the renderer never needs a path.

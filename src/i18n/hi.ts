@@ -582,7 +582,7 @@ export const hi: Record<string, string> = {
   'settings.help': 'गाइड',
   'about.platform': 'प्लेटफ़ॉर्म',
   'about.whatsNewTitle': 'इस संस्करण में नया',
-  'about.whatsNewBody': 'v{version} योजना-नोट्स संस्करण है: Chat अपने Plan और Brainstorm उत्तर नोट्स में रखता है, केवल दो नोट टूल बुला सकता है, और शामिल नोट्स Agent और Writing के system prompt में जाते हैं। नोट्स CHANGELOG.md में।',
+  'about.whatsNewBody': 'v{version} Revision Desk और Submission Kit संस्करण है: अपनी पांडुलिपि को ऑफ़लाइन जाँचें, Agent में निर्देशित revision pass चलाएँ, और मानक manuscript DOCX निर्यात करें। नोट्स CHANGELOG.md में।',
   'about.featuresTitle': 'केर्टोमस क्या करता है',
   'about.f1t': 'बहु-प्रदाता चैट',
   'about.f1d': 'अपनी कुंजी लाएँ: OpenAI, Claude, Gemini, DeepSeek, Ollama के स्थानीय मॉडल और अधिक।',

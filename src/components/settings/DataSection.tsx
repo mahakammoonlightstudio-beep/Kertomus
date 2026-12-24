@@ -365,8 +365,11 @@ export function DataSection({ appInfo }: { appInfo: AppInfo | null }) {
         </div>
       </div>
       <div className="card">
-        <h3>{t('about.donate')}</h3>
-        <div className="row" style={{ gap: 8 }}>
+        <h3 style={{ display: 'flex', alignItems: 'center', gap: 7, marginTop: 0 }}>
+          <Icon name="heart" size={15} /> {t('about.donate')}
+        </h3>
+        <div className="hint" style={{ marginBottom: 10 }}>{t('support.donateHint')}</div>
+        <div className="about-actions">
           {DONATE_LINKS.map((d, i) => (
             <button key={d.id} className={i === 0 ? 'primary' : ''} onClick={() => window.inkwell.openExternal(d.url)}>
               <Icon name={d.id === 'saweria' ? 'heart' : 'donate'} size={14} /> {d.name}

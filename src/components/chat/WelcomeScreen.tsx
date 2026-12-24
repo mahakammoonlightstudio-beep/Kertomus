@@ -4,7 +4,7 @@ import { ModelBadge } from './MessageBubble';
 import { ModelStatusBar } from '../ModelStatusBar';
 import { useT } from '../../i18nReact';
 import { relativeTime } from '../../lib/chatContext';
-import { useData, useSettings, useUi, providerList, DONATE_URL, SAWERIA_URL, PAYPAL_URL } from '../../store';
+import { useData, useSettings, useUi, providerList, DONATE_LINKS } from '../../store';
 import { greetingFor, openingFor } from '../../lib/greetings';
 import { ContinueWritingCard } from '../ContinueWritingCard';
 
@@ -176,6 +176,7 @@ export function WelcomeScreen({
         <div className="welcome-greet">
           <b>{greetingFor(lang, now)}</b> · {openingFor(lang, now)}
         </div>
+        <p className="welcome-hook">{t('chat.welcomeHook')}</p>
         <p>{t('chat.welcomeSub')}</p>
       </div>
       <SetupChecklist />
@@ -227,13 +228,20 @@ export function WelcomeScreen({
         )}
       </div>
 
-      <div className="welcome-foot">
-        <button className="link" onClick={() => window.inkwell.openExternal(DONATE_URL)}>{t('chat.welcomeDonate')}</button>
-        <span>·</span>
-        <button className="link" onClick={() => window.inkwell.openExternal(SAWERIA_URL)}>{t('chat.welcomeDonate2')}</button>
-        <span>·</span>
-        <button className="link" onClick={() => window.inkwell.openExternal(PAYPAL_URL)}>{t('chat.welcomeDonatePaypal')}</button>
-      </div>
+      <section className="welcome-support" aria-label={t('welcome.supportTitle')}>
+        <span className="ws-icon" aria-hidden="true"><Icon name="heart" size={18} /></span>
+        <div className="ws-copy">
+          <b>{t('welcome.supportTitle')}</b>
+          <span>{t('welcome.supportHint')}</span>
+        </div>
+        <div className="ws-actions">
+          {DONATE_LINKS.map((d, i) => (
+            <button key={d.id} className={i === 0 ? 'primary' : ''} onClick={() => window.inkwell.openExternal(d.url)}>
+              <Icon name={d.id === 'saweria' ? 'heart' : 'donate'} size={14} /> {d.name}
+            </button>
+          ))}
+        </div>
+      </section>
     </div>
   );
 }

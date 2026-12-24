@@ -1,12 +1,16 @@
+import { useState, type CSSProperties } from 'react';
 import { dbCall, useData, useSettings, useUi } from '../../store';
 import { useT } from '../../i18nReact';
 import { Icon } from '../Icons';
 import { Switch } from '../Ui';
+import { confirmDialog } from '../TextPrompt';
 import { ToolCategoryPicker } from '../ToolCategoryPicker';
 import {
   defaultToolCategories, parseChatToolCategories, toolCategorySummary,
   type ToolCategoryId, type ToolDesk
 } from '../../lib/toolCategories';
+import { SECTION_DEFAULTS } from '../../lib/settingsIndex';
+import { ORIGINAL_SYSTEM_TEMPLATE } from '../../lib/behaviorTemplate';
 
 /**
  * Settings → Chat Behavior.
@@ -28,6 +32,7 @@ export function BehaviorSection({ mode }: { mode?: 'simple' | 'advanced' }) {
     : null;
   const activeSummary = activeOverride ? toolCategorySummary(activeDesk, activeOverride) : null;
   const advanced = (mode ?? settings.settingsMode) === 'advanced';
+  const [saving, setSaving] = useState(false);
   const chatSummary = toolCategorySummary('chat', settings.chatToolCategories);
   const agentSummary = toolCategorySummary('agent', settings.agentToolCategories);
   const toggleCategory = (key: 'chatToolCategories' | 'agentToolCategories', id: ToolCategoryId) => {
@@ -48,12 +53,95 @@ export function BehaviorSection({ mode }: { mode?: 'simple' | 'advanced' }) {
     ui.toast(t('behavior.activeChatCategoriesReset'), 'ok');
   };
 
+  // Auto-save still runs on every change (typing, switches, sliders). Save now
+  // explicitly awaits the same settings rows so a user who wants certainty gets
+  // a confirmation toast instead of a silent debounce.
+  async function saveBehavior() {
+    if (saving) return;
+    setSaving(true);
+    try {
+      const keys = [
+        'authorName', 'temperature', 'maxTokens', 'topP', 'defaultSystem',
+        'thinkingEnabled', 'thinkingBudget', 'thinkingDisplay', 'thinkingUi', 'memoryEnabled',
+        'sendOnEnter', 'showTokenChips', 'chatToolsEnabled', 'agentToolsEnabled',
+        'chatToolCategories', 'agentToolCategories',
+        'webSearchProvider', 'webSearchApiKey', 'webSearchResults'
+      ] as const;
+      await Promise.all(keys.map((key) => dbCall('setSetting', { key, value: JSON.stringify(settings[key]) })));
+      ui.toast(t('behavior.saved'), 'ok');
+    } catch {
+      ui.toast(t('behavior.saveFailed'), 'error');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function resetBehavior() {
+    const ok = await confirmDialog({
+      title: t('behavior.resetTitle'),
+      message: t('behavior.resetMsg'),
+      danger: true,
+      confirmLabel: t('behavior.reset'),
+      cancelLabel: t('confirm.cancel')
+    });
+    if (!ok) return;
+    const defaults = SECTION_DEFAULTS.behavior || {};
+    const store = useSettings.getState();
+    store.set('authorName', String(defaults.authorName ?? ''));
+    store.set('temperature', Number(defaults.temperature ?? 0.7));
+    store.set('maxTokens', Number(defaults.maxTokens ?? 0));
+    store.set('topP', Number(defaults.topP ?? 1));
+    store.set('defaultSystem', String(defaults.defaultSystem ?? ''));
+    store.set('chatToolsEnabled', Boolean(defaults.chatToolsEnabled));
+    store.set('agentToolsEnabled', Boolean(defaults.agentToolsEnabled));
+    store.set('chatToolCategories', [...defaultToolCategories('chat')]);
+    store.set('agentToolCategories', [...defaultToolCategories('agent')]);
+    store.set('thinkingEnabled', Boolean(defaults.thinkingEnabled));
+    store.set('thinkingBudget', Number(defaults.thinkingBudget ?? 4096));
+    store.set('thinkingDisplay', defaults.thinkingDisplay === 'expanded' || defaults.thinkingDisplay === 'collapsed' ? defaults.thinkingDisplay : 'auto');
+    store.set('thinkingUi', defaults.thinkingUi === 'always' ? 'always' : 'auto');
+    store.set('memoryEnabled', Boolean(defaults.memoryEnabled ?? true));
+    store.set('sendOnEnter', Boolean(defaults.sendOnEnter));
+    store.set('showTokenChips', Boolean(defaults.showTokenChips));
+    store.set('webSearchProvider', defaults.webSearchProvider === 'serper' || defaults.webSearchProvider === 'brave' ? defaults.webSearchProvider : 'exa');
+    store.set('webSearchApiKey', String(defaults.webSearchApiKey ?? ''));
+    store.set('webSearchResults', Number(defaults.webSearchResults ?? 5));
+    ui.toast(t('behavior.resetDone'), 'ok');
+  }
+
+  async function restoreTemplate() {
+    const ok = await confirmDialog({
+      title: t('behavior.restoreTemplate'),
+      message: t('behavior.restoreTemplateMsg'),
+      confirmLabel: t('behavior.restoreTemplate'),
+      cancelLabel: t('confirm.cancel')
+    });
+    if (!ok) return;
+    settings.set('defaultSystem', ORIGINAL_SYSTEM_TEMPLATE);
+    ui.toast(t('behavior.templateRestored'), 'ok');
+  }
+
   return (
     <div className="behavior-settings">
-      <h1 style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+      <h1 className="behavior-title">
         <Icon name="brain" size={18} /> {t('settings.behavior')}
       </h1>
       <div className="subtitle">{t('behavior.sub')}</div>
+
+      <div className="behavior-toolbar">
+        <span className="behavior-toolbar-hint">{t('behavior.toolbarHint')}</span>
+        <div className="behavior-toolbar-actions">
+          <button type="button" className="small" onClick={() => { void restoreTemplate(); }} title={t('behavior.restoreTemplateHint')}>
+            <Icon name="refresh" size={12} /> {t('behavior.restoreTemplate')}
+          </button>
+          <button type="button" className="small ghost" onClick={() => { void resetBehavior(); }}>
+            <Icon name="refresh" size={12} /> {t('behavior.reset')}
+          </button>
+          <button type="button" className="primary small" onClick={() => { void saveBehavior(); }} disabled={saving}>
+            <Icon name="check" size={12} /> {saving ? t('writing.saving') : t('behavior.save')}
+          </button>
+        </div>
+      </div>
 
       <div className="card behavior-card" id="set-author-name">
         <div className="settings-card-head">
@@ -65,57 +153,70 @@ export function BehaviorSection({ mode }: { mode?: 'simple' | 'advanced' }) {
         </div>
 
         <div className="field">
-          <label>{t('behavior.authorName')}</label>
+          <label htmlFor="behavior-author-name">{t('behavior.authorName')}</label>
           <input
+            id="behavior-author-name"
+            aria-describedby="behavior-author-hint"
             value={settings.authorName}
             onChange={(e) => settings.set('authorName', e.target.value)}
             placeholder={t('behavior.authorPh')}
           />
-          <div className="hint">{t('behavior.authorHint')}</div>
+          <div className="hint" id="behavior-author-hint">{t('behavior.authorHint')}</div>
         </div>
 
         <div className="field" id="set-temperature">
           <div className="setting-label-row">
-            <label>{t('behavior.temperature')}</label>
+            <label htmlFor="behavior-temperature">{t('behavior.temperature')}</label>
             <span className="setting-value">{settings.temperature.toFixed(2)}</span>
           </div>
           <input
+            id="behavior-temperature"
             type="range" min={0} max={2} step={0.05}
+            className="behavior-range"
+            aria-describedby="behavior-temperature-scale"
+            style={{ '--range-pct': `${Math.round((settings.temperature / 2) * 100)}%` } as CSSProperties}
             value={settings.temperature}
             onChange={(e) => settings.set('temperature', Number(e.target.value))}
           />
-          <div className="range-scale"><span>0 · {t('behavior.temperatureExact')}</span><span>{t('behavior.temperatureWild')} · 2</span></div>
+          <div className="range-scale" id="behavior-temperature-scale"><span>0 · {t('behavior.temperatureExact')}</span><span>{t('behavior.temperatureWild')} · 2</span></div>
         </div>
 
         <div className="grid-2">
           <div className="field" id="set-max-tokens">
-            <label>{t('behavior.maxTokens')}</label>
+            <label htmlFor="behavior-max-tokens">{t('behavior.maxTokens')}</label>
             <input
+              id="behavior-max-tokens"
+              aria-describedby="behavior-max-tokens-hint"
               type="number" min={0} max={200000}
               value={settings.maxTokens}
               onChange={(e) => settings.set('maxTokens', Math.max(0, Number(e.target.value) || 0))}
             />
-            <div className="hint">{t('behavior.maxTokensHint')}</div>
+            <div className="hint" id="behavior-max-tokens-hint">{t('behavior.maxTokensHint')}</div>
           </div>
           {advanced && (
             <div className="field" id="set-top-p">
               <div className="setting-label-row">
-                <label>{t('behavior.topP')}</label>
+                <label htmlFor="behavior-top-p">{t('behavior.topP')}</label>
                 <span className="setting-value">{settings.topP.toFixed(2)}</span>
               </div>
               <input
+                id="behavior-top-p"
+                aria-describedby="behavior-top-p-hint"
                 type="number" step={0.05} min={0} max={1}
                 value={settings.topP}
                 onChange={(e) => settings.set('topP', Math.min(1, Math.max(0, Number(e.target.value) || 1)))}
               />
-              <div className="hint">{t('behavior.topPHint')}</div>
+              <div className="hint" id="behavior-top-p-hint">{t('behavior.topPHint')}</div>
             </div>
           )}
         </div>
 
         <div className="field" id="set-default-system">
-          <label>{t('behavior.system')}</label>
+          <label htmlFor="behavior-default-system">{t('behavior.system')}</label>
+          <div className="hint" id="behavior-system-hint" style={{ marginBottom: 7 }}>{t('behavior.restoreTemplateHint')}</div>
           <textarea
+            id="behavior-default-system"
+            aria-describedby="behavior-system-hint"
             rows={4}
             value={settings.defaultSystem}
             onChange={(e) => settings.set('defaultSystem', e.target.value)}
@@ -147,20 +248,23 @@ export function BehaviorSection({ mode }: { mode?: 'simple' | 'advanced' }) {
 
         {advanced && (
           <div className="field" id="set-thinking-budget">
-            <label>{t('behavior.thinkingBudget')}</label>
+            <label htmlFor="behavior-thinking-budget">{t('behavior.thinkingBudget')}</label>
             <input
+              id="behavior-thinking-budget"
+              aria-describedby="behavior-thinking-budget-hint"
               type="number" min={1024} max={100000} step={256}
               value={settings.thinkingBudget}
               onChange={(e) => settings.set('thinkingBudget', Math.min(100000, Math.max(1024, Number(e.target.value) || 4096)))}
             />
-            <div className="hint">{t('behavior.thinkingBudgetHint')}</div>
+            <div className="hint" id="behavior-thinking-budget-hint">{t('behavior.thinkingBudgetHint')}</div>
           </div>
         )}
 
         <div className="grid-2">
           <div className="field" id="set-thinking-display">
-            <label>{t('think.displayLabel')}</label>
+            <label htmlFor="behavior-thinking-display">{t('think.displayLabel')}</label>
             <select
+              id="behavior-thinking-display"
               value={settings.thinkingDisplay}
               onChange={(e) => settings.set('thinkingDisplay', e.target.value as any)}
             >
@@ -170,15 +274,17 @@ export function BehaviorSection({ mode }: { mode?: 'simple' | 'advanced' }) {
             </select>
           </div>
           <div className="field" id="set-thinking-ui">
-            <label>{t('think.uiLabel')}</label>
+            <label htmlFor="behavior-thinking-ui">{t('think.uiLabel')}</label>
             <select
+              id="behavior-thinking-ui"
+              aria-describedby="behavior-thinking-ui-hint"
               value={settings.thinkingUi}
               onChange={(e) => settings.set('thinkingUi', e.target.value as any)}
             >
               <option value="auto">{t('think.ui.auto')}</option>
               <option value="always">{t('think.ui.always')}</option>
             </select>
-            <div className="hint">{t('think.uiHint')}</div>
+            <div className="hint" id="behavior-thinking-ui-hint">{t('think.uiHint')}</div>
           </div>
         </div>
 
@@ -235,6 +341,7 @@ export function BehaviorSection({ mode }: { mode?: 'simple' | 'advanced' }) {
                   .replace('{total}', String(chatSummary.total))}
               </span>
               <button type="button" className="small ghost settings-cat-reset"
+                aria-label={`${t('toolMenu.resetDefaults')} — ${t('behavior.chatCategories')}`}
                 onClick={() => resetCategories('chatToolCategories')}>
                 <Icon name="refresh" size={12} /> {t('toolMenu.resetDefaults')}
               </button>
@@ -260,6 +367,7 @@ export function BehaviorSection({ mode }: { mode?: 'simple' | 'advanced' }) {
                   .replace('{total}', String(agentSummary.total))}
               </span>
               <button type="button" className="small ghost settings-cat-reset"
+                aria-label={`${t('toolMenu.resetDefaults')} — ${t('behavior.agentCategories')}`}
                 onClick={() => resetCategories('agentToolCategories')}>
                 <Icon name="refresh" size={12} /> {t('toolMenu.resetDefaults')}
               </button>
@@ -341,8 +449,9 @@ export function BehaviorSection({ mode }: { mode?: 'simple' | 'advanced' }) {
         </div>
         <div className="grid-2">
           <div className="field" id="set-web-search-provider">
-            <label>{t('web.provider')}</label>
+            <label htmlFor="behavior-web-provider">{t('web.provider')}</label>
             <select
+              id="behavior-web-provider"
               value={settings.webSearchProvider}
               onChange={(e) => settings.set('webSearchProvider', e.target.value as any)}
             >
@@ -352,8 +461,9 @@ export function BehaviorSection({ mode }: { mode?: 'simple' | 'advanced' }) {
             </select>
           </div>
           <div className="field" id="set-web-search-results">
-            <label>{t('web.results')}</label>
+            <label htmlFor="behavior-web-results">{t('web.results')}</label>
             <input
+              id="behavior-web-results"
               type="number" min={1} max={10}
               value={settings.webSearchResults}
               onChange={(e) => settings.set('webSearchResults', Math.min(10, Math.max(1, Number(e.target.value) || 5)))}
@@ -361,8 +471,10 @@ export function BehaviorSection({ mode }: { mode?: 'simple' | 'advanced' }) {
           </div>
         </div>
         <div className="field" id="set-web-search-key">
-          <label>{t('web.key')}</label>
+          <label htmlFor="behavior-web-key">{t('web.key')}</label>
           <input
+            id="behavior-web-key"
+            aria-describedby="behavior-web-key-hint"
             type="password"
             value={settings.webSearchApiKey}
             placeholder={t('web.keyPh')}
@@ -371,7 +483,7 @@ export function BehaviorSection({ mode }: { mode?: 'simple' | 'advanced' }) {
           {settings.webSearchHasKey && !settings.webSearchApiKey && (
             <div className="hint">{t('web.keyStored')}</div>
           )}
-          <div className="hint">{t('web.hint')}</div>
+          <div className="hint" id="behavior-web-key-hint">{t('web.hint')}</div>
         </div>
       </div>
     </div>

@@ -583,7 +583,7 @@ export const es: Record<string, string> = {
   'settings.help': 'Guía',
   'about.platform': 'Plataforma',
   'about.whatsNewTitle': 'Novedades de esta versión',
-  'about.whatsNewBody': 'v{version} es la edición de notas de planificación: Chat guarda sus respuestas de Plan y Brainstorm en Notas, solo puede usar las dos herramientas de notas, y las notas incluidas entran en el system prompt de Agent y Writing. Notas en CHANGELOG.md.',
+  'about.whatsNewBody': 'v{version} es la edición Revision Desk y Submission Kit: audita tu manuscrito sin conexión, ejecuta pasadas de revisión guiadas en Agent y exporta un DOCX de manuscrito estándar. Notas en CHANGELOG.md.',
   'about.featuresTitle': 'Qué hace Kertomus',
   'about.f1t': 'Chat multiproveedor',
   'about.f1d': 'Trae tu clave: OpenAI, Claude, Gemini, DeepSeek, modelos locales con Ollama y más.',

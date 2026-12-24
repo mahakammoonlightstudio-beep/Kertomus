@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { FEEDBACK_EMAIL, DONATE_LINKS, useData, useUi } from '../../store';
+import { FEEDBACK_EMAIL, DONATE_LINKS, PRODUCT_HUNT_URL, useData, useUi } from '../../store';
 import { useT } from '../../i18nReact';
 import { Icon } from '../Icons';
 
@@ -31,6 +31,23 @@ export function SupportSection() {
         <Icon name="heart" size={18} /> {t('settings.support')}
       </h1>
       <div className="subtitle">{t('support.sub')}</div>
+
+      <div className="card support-hero support-donate" id="set-support-donate">
+        <span className="support-hero-icon"><Icon name="heart" size={22} /></span>
+        <div className="support-hero-copy">
+          <div className="support-kicker">{t('about.donate')}</div>
+          <h3>{t('support.donateTitle')}</h3>
+          <p>{t('support.donateHero')}</p>
+          <div className="about-actions support-donate-actions">
+            {DONATE_LINKS.map((d, i) => (
+              <button key={d.id} className={i === 0 ? 'primary' : ''} onClick={() => window.inkwell.openExternal(d.url)}>
+                <Icon name={d.id === 'saweria' ? 'heart' : 'donate'} size={14} /> {d.name}
+              </button>
+            ))}
+          </div>
+          <div className="support-donate-note">{t('support.donateNote')}</div>
+        </div>
+      </div>
 
       <div className="card support-hero" id="set-support-guide">
         <span className="support-hero-icon"><Icon name="book" size={22} /></span>
@@ -81,23 +98,6 @@ export function SupportSection() {
         </div>
       </div>
 
-      <div className="card">
-        <div className="settings-card-head">
-          <div>
-            <h3>{t('about.donate')}</h3>
-            <div className="hint">{t('support.donateHint')}</div>
-          </div>
-          <span className="settings-card-icon"><Icon name="heart" size={15} /></span>
-        </div>
-        <div className="about-actions">
-          {DONATE_LINKS.map((d, i) => (
-            <button key={d.id} className={i === 0 ? 'primary' : ''} onClick={() => window.inkwell.openExternal(d.url)}>
-              <Icon name={d.id === 'saweria' ? 'heart' : 'donate'} size={14} /> {d.name}
-            </button>
-          ))}
-        </div>
-      </div>
-
       <div className="card support-privacy">
         <Icon name="server" size={17} />
         <div>
@@ -106,6 +106,12 @@ export function SupportSection() {
         </div>
         <button className="small ghost" onClick={() => openGuide('privacy')}>
           {t('support.privacyGuide')} <Icon name="chevronRight" size={12} />
+        </button>
+      </div>
+
+      <div className="support-links">
+        <button className="link" onClick={() => window.inkwell.openExternal(PRODUCT_HUNT_URL)}>
+          <Icon name="sparkle" size={13} /> {t('support.productHunt')} ↗
         </button>
       </div>
     </div>

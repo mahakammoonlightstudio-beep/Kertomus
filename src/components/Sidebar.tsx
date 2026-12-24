@@ -603,11 +603,14 @@ export function Sidebar() {
         {!writingDesk && (
         <div className="nav-section">
           <div className="nav-section-title">{t('app.story')} / {t('app.chapters')}</div>
-          <div className="nav-item" onClick={() => { useData.getState().setActiveProject(activeProjectId); navigate('story'); }}>
+          <div className={`nav-item ${route === 'story' ? 'active' : ''}`} onClick={() => { useData.getState().setActiveProject(activeProjectId); navigate('story'); }}>
             <span className="icon"><Icon name="book" size={14} /></span><span className="title">{t('app.story')}</span>
           </div>
           <div className={`nav-item ${route === 'chapters' ? 'active' : ''}`} onClick={() => navigate('chapters')}>
             <span className="icon"><Icon name="book" size={14} /></span><span className="title">{t('app.chapters')}</span>
+          </div>
+          <div className={`nav-item ${route === 'revision' ? 'active' : ''}`} onClick={() => navigate('revision')} title={t('revdesk.sub')}>
+            <span className="icon"><Icon name="pencil" size={14} /></span><span className="title">{t('revdesk.nav')}</span>
           </div>
           <div className={`nav-item ${route === 'dump' ? 'active' : ''}`} onClick={() => navigate('dump')} title={t('dump.sub')}>
             <span className="icon"><Icon name="trash" size={14} /></span><span className="title">{t('dump.title')}</span>
@@ -653,6 +656,16 @@ export function Sidebar() {
         </div>
       </div>
       <div className="sidebar-footer">
+        <button
+          className="sidebar-donate"
+          onClick={() => {
+            useUi.getState().setSettingsSection('support');
+            navigate('settings');
+          }}
+          title={t('support.donateHero')}
+        >
+          <Icon name="heart" size={14} /> {t('about.donate')}
+        </button>
         <div className="row">
           <button onClick={() => navigate('settings')}><Icon name="settings" size={14} /> {t('app.settings')}</button>
           <button onClick={() => useUiOpenPalette()} title={t('app.palette')}>Ctrl+K</button>

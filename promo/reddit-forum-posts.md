@@ -1,27 +1,15 @@
 # Reddit & forum posts
 
-Reddit membenci iklan. Post yang berhasil di sana terdengar seperti orang
-berbagi proyek, bukan menjual produk. Aturan singkat:
+Reddit membenci iklan. Post yang berhasil terdengar seperti orang berbagi proyek,
+bukan menjual produk. Aturan singkat:
 
-- **Jangan cross-post teks X/LinkedIn.** Tulis ulang dengan nada percakapan.
-- **Ikut aturan subreddit.** Banyak subreddit (mis. r/writing) melarang promosi
-  langsung — di sana pakai varian "feedback request" dan sebutkan link hanya
-  saat ditanya atau di komentar, sesuai aturan masing-masing sub.
-- **Berdiarkan di komentar.** 80% nilai post ada di thread komentar. Jawab
-  semua pertanyaan teknis dengan jujur (termasuk "kenapa Electron?").
-- Akun yang belum pernah berkontribusi di sub tersebut akan dianggap spam
-  lebih cepat — bengkokkan dulu dengan komentar biasa sebelum posting proyek.
+- **Ikuti aturan subreddit.** Banyak subreddit (mis. r/writing) melarang promosi
+  langsung — pakai varian "feedback request" dan taruh link hanya saat ditanya
+  atau di komentar.
+- **Berdiam di komentar.** Jawab pertanyaan teknis dengan jujur.
+- Akun yang belum pernah berkontribusi di sub akan cepat dianggap spam.
 
-Target subreddit yang cocok:
-
-| Subreddit | Nada | Angles yang cocok |
-| --- | --- | --- |
-| r/SideProject | santai, show & tell | "I built this" penuh, link bebas |
-| r/opensource | teknis-ramah | rilis, lisensi MIT, local-first |
-| r/LocalLLaMA | sangat teknis | Ollama/LM Studio, tanpa cloud |
-| r/writing | komunitas, aturan ketat | varian feedback, cek rules dulu |
-| r/InteractiveFiction / r/worldbuilding | niche | story bible & worldbuilding |
-| r/electronjs | developer | stack, arsitektur, EPUB via zlib |
+Hook yang dipakai di semua post: **AI deleted your paragraph. Kertomus gives it back.**
 
 ---
 
@@ -29,26 +17,27 @@ Target subreddit yang cocok:
 
 **Judul:**
 
-> I got tired of writing stories across five browser tabs and a notes app, so I spent months building my own free writing studio
+> AI deleted your paragraph. Kertomus gives it back — I built a free local-first writing studio with a recovery bin for AI-edited prose
 
 **Isi post:**
 
-> The title is the honest version of the story: I kept losing plot notes, my character sheets lived in a doc I could never find, and every AI tool wanted a subscription. So I built the thing I wanted, and made it free.
+> I once lost a paragraph I liked to an AI rewrite. What was left was a worse version, no undo, and no record of the sentence I actually wanted. So I built Kertomus, a free open-source desktop studio for Windows, macOS and Linux.
 >
-> **OpenPlot AI** is a desktop app (Windows, macOS, Linux — the macOS dmg is a universal binary for Intel and Apple silicon) that puts the AI chat and the actual writing tools in one place:
+> The feature I care about most is **Text Dump**: every AI rewrite and manual save moves the displaced prose into a recovery bin beside your chapters. Preview it, copy it, or restore it to its old slot — restore asks before overwriting newer text.
 >
-> - Chat with any provider: OpenAI, Anthropic, OpenRouter, Groq, or fully local models via Ollama and LM Studio. You bring your own API key and it's encrypted with the OS credential vault.
-> - A story bible: worlds, characters, items, lore — tagged, searchable, linked, and @-mentionable so entries get pulled into the AI's context.
-> - Chapters with draft/revising/done statuses, focus mode, and version history (auto-snapshots before every AI edit, 30 kept).
-> - A three-act Story Flow board, writing streaks, a 90-day heatmap, and export to Markdown/TXT/EPUB.
+> Around that:
 >
-> Everything is stored in a local SQLite database — no account, no cloud, no telemetry. MIT licensed, source on GitHub.
+> - A real Story Bible: worlds, characters, locations, items and lore, tagged, searchable, linked and readable by the Agent with tools.
+> - Chapters with version history, focus mode and a three-act board.
+> - New in 1.3.7: an offline Revision Desk, guided revision passes in Agent, a Submission Kit and standard manuscript DOCX export.
+> - Bring your own model: OpenAI, Anthropic, OpenRouter, Groq, Ollama, LM Studio, or any OpenAI-compatible endpoint.
 >
-> What tripped me up technically (for the curious): building a chapter history system that snapshots before AI edits, assembling EPUBs with nothing but zlib, and making keyboard focus survive 17 different confirm dialogs. Happy to go deeper on any of it.
+> Everything is stored in a local SQLite database — no account, no cloud, no telemetry. MIT licensed.
 >
-> Free download: https://mahakammoonlightstudio-beep.github.io/OpenPlot-AI/ (source + releases: https://github.com/mahakammoonlightstudio-beep/OpenPlot-AI)
+> Free download: https://mahakammoonlightstudio-beep.github.io/Kertomus/
+> Product Hunt: https://www.producthunt.com/products/kertomus
 >
-> Brutal feedback welcome — especially on the writing tools, since that's the part I use daily.
+> Brutal feedback welcome, especially on the writing tools.
 
 ---
 
@@ -56,29 +45,27 @@ Target subreddit yang cocok:
 
 **Judul:**
 
-> I built a local-first AI story studio that works entirely with Ollama/LM Studio — no cloud, no telemetry, MIT
+> I built a local-first AI writing studio with a Text Dump that restores prose an AI edit displaced — works with Ollama/LM Studio, MIT
 
 **Isi post:**
 
-> Most "AI writing apps" assume your manuscript and API keys should live on someone else's server. I wanted the opposite, so I built one that assumes nothing leaves your machine.
+> AI deleted your paragraph. Kertomus gives it back. I built Kertomus as a local-first alternative to cloud writing apps, and the feature people ask about first is Text Dump.
 >
-> Technical notes that might be relevant here:
+> Technical notes:
 >
 > - Any OpenAI-compatible `/v1` endpoint works: Ollama, LM Studio, llama.cpp server, vLLM, or hosted APIs if you want them.
-> - Thinking/reasoning display handles Anthropic extended thinking, DeepSeek-style `reasoning` fields, and raw `<think>` tags.
-> - The agent can create/update/search story entries and chapters through tools, with a context guard that trims oldest turns when you exceed the model's context window (transcript itself is never modified).
+> - Text Dump records displaced prose on every AI rewrite and manual save; restore uses a conflict check so it refuses to overwrite newer text unless you confirm.
+> - The Agent reads the Story Bible through tools, and 1.3.7 adds an offline Revision Desk plus standard manuscript DOCX export built in the main process with the existing ZIP writer.
 > - Storage is SQLite via sql.js in the OS user-data dir; API keys go through DPAPI/Keychain/libsecret when available.
-> - Rendering keeps up with streaming tokens (throttled markdown via rAF) even on long responses.
+> - No account, no cloud sync, no telemetry. The renderer cannot open a socket.
 >
-> Everything else — story bible, chapters with version history, three-act board, stats — works fully offline.
->
-> Source: https://github.com/mahakammoonlightstudio-beep/OpenPlot-AI — free binaries (win/mac/linux): https://mahakammoonlightstudio-beep.github.io/OpenPlot-AI/
+> Source: https://github.com/mahakammoonlightstudio-beep/Kertomus — free binaries (Windows/macOS/Linux): https://mahakammoonlightstudio-beep.github.io/Kertomus/
 >
 > Questions about the architecture welcome.
 
 ---
 
-## Reddit (English) — r/writing style (feedback-first, ikuti aturan sub)
+## Reddit (English) — r/writing style (feedback-first)
 
 **Judul:**
 
@@ -86,9 +73,9 @@ Target subreddit yang cocok:
 
 **Isi post:**
 
-> I write fiction as a hobby and kept stitching together a chat window, a notes app, and a manuscript file. Eventually I built my own tool instead — but before I go further with it, I want to hear from actual writers what's missing.
+> I write fiction as a hobby and kept stitching together a chat window, a notes app, and a manuscript file. Eventually I built my own tool — but before going further, I want to hear from actual writers what's missing.
 >
-> What I have so far: a story bible for characters/worlds/lore that the AI can actually reference when you mention it, chapters with version history, a three-act outline board, and stats like daily goals and streaks. The AI part works with any provider, including fully local models — there's no subscription and nothing is stored in the cloud.
+> The one thing I refused to ship without: a way to get back a paragraph an AI edit displaced. Kertomus calls it Text Dump — the old text sits in a recovery bin and you can restore it to its old slot. Beyond that: a Story Bible the AI can reference, chapters with version history, a three-act outline board, and stats like daily goals and streaks.
 >
 > If you use AI while writing: what's the thing existing tools always get wrong for you? Structure? Memory of your story? Tone? I'm collecting real complaints, not validating my own assumptions.
 
@@ -96,25 +83,28 @@ Target subreddit yang cocok:
 
 ---
 
-## Reddit (Bahasa Indonesia) — gaya umum (cocok untuk sub/ID dev community, forum Kaskus/FB group dev)
+## Reddit / forum (Bahasa Indonesia)
 
 **Judul:**
 
-> Saya bosan nulis cerita pake lima tab browser, jadi saya bikin sendiri studio menulisnya — gratis dan open source
+> AI menghapus paragrafmu. Kertomus mengembalikannya — saya bikin studio menulis gratis dan open source
 
 **Isi post:**
 
-> Cerita jujur: catatan plot ada di satu aplikasi, draf di aplikasi lain, lembar karakter di dokumen yang selalu hilang, dan semua tool AI minta langganan. Akhirnya saya putuskan bikin sendiri selama beberapa bulan. Hasilnya: OpenPlot AI.
+> AI menghapus paragrafmu. Kertomus mengembalikannya. Itu janji utama Kertomus, studio menulis desktop gratis dan open source untuk Windows, macOS, dan Linux yang saya bangun setelah kehilangan paragraf bagus karena ditulis ulang AI.
 >
-> Ini aplikasi desktop (Windows, macOS, Linux — dmg macOS-nya universal untuk Intel dan Apple silicon) yang menggabungkan chat AI dengan alat menulis sungguhan:
+> Fitur yang paling saya jaga adalah **Text Dump**: setiap tulis ulang AI dan simpan manual memindahkan prosa yang tergeser ke tempat pemulihan di samping bab. Pratinjau, salin, atau pulihkan ke posisi lamanya; pemulihan bertanya dulu sebelum menimpa teks yang lebih baru.
 >
-> - Chat dengan provider apa saja: OpenAI, Anthropic, OpenRouter, Groq, atau model lokal lewat Ollama dan LM Studio. API key sendiri, dienkripsi di komputermu.
-> - Story bible: dunia, karakter, item, lore — bisa diberi tag, dicari, dihubungkan, dan di-@-mention supaya masuk konteks AI.
-> - Chapter dengan status draft/revising/done, focus mode, dan version history (snapshot otomatis sebelum setiap edit AI, disimpan 30).
-> - Papan Story Flow tiga babak, streak menulis, heatmap 90 hari, dan ekspor ke Markdown/TXT/EPUB.
+> Di sekitarnya:
 >
-> Semua data di database SQLite lokal — tanpa akun, tanpa cloud, tanpa telemetry. Lisensi MIT, source ada di GitHub.
+> - Story Bible: dunia, karakter, lokasi, item, lore — bertag, bisa dicari, bertautan, dan dibaca Agent lewat tools.
+> - Bab dengan riwayat versi, focus mode, dan papan tiga babak.
+> - Baru di 1.3.7: Revision Desk offline, pass revisi terpandu di Agent, Submission Kit, dan ekspor naskah standar DOCX.
+> - Bawa model sendiri: OpenAI, Anthropic, OpenRouter, Groq, Ollama, LM Studio, atau endpoint OpenAI-compatible apa pun.
 >
-> Feedback kasar sangat ditunggu, apalagi soal alat menulisnya — itu bagian yang saya pakai setiap hari.
+> Semua data di database SQLite lokal — tanpa akun, tanpa cloud, tanpa telemetri. Lisensi MIT.
 >
-> Unduh gratis: https://mahakammoonlightstudio-beep.github.io/OpenPlot-AI/ (source + releases: https://github.com/mahakammoonlightstudio-beep/OpenPlot-AI)
+> Unduh gratis: https://mahakammoonlightstudio-beep.github.io/Kertomus/id/
+> Product Hunt: https://www.producthunt.com/products/kertomus
+>
+> Feedback kasar sangat ditunggu, apalagi soal alat menulisnya.

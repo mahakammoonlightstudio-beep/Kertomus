@@ -6,7 +6,10 @@ export interface ToolCall { name: string; input: any; id?: string }
 
 // ---------- Tool definitions (provider-agnostic) ----------
 
-const TOOL_DEFS = [
+interface ToolProperty { type?: string; description?: string; enum?: string[]; items?: { type: string } }
+interface ToolDef { name: string; description: string; input_schema: { type: 'object'; properties: Record<string, ToolProperty>; required?: string[] } }
+
+const TOOL_DEFS: ToolDef[] = [
   { name: 'save_note', description: 'Save or update the planning note for this Chat (v1.3.5). Use it when a plan or brainstorm is worth keeping: the note is stored in Notes and can be read by Agent and Writing. Replaces the note for this chat and kind.', input_schema: { type: 'object', properties: { kind: { type: 'string', enum: ['plan', 'brainstorm'] }, title: { type: 'string', description: 'Short title; defaults to Untitled note' }, content: { type: 'string', description: 'The complete note text to keep' }, projectId: { type: 'string', description: 'Optional project id; omit to use the active project' } }, required: ['kind', 'content'] } },
   { name: 'read_notes', description: 'Read the planning notes saved from Chat: brainstorm options and plans, with their titles and full text. Use before planning, or when the user refers to an earlier plan. Notes marked included also arrive automatically in the Agent and Writing system prompts.', input_schema: { type: 'object', properties: { kind: { type: 'string', enum: ['plan', 'brainstorm'], description: 'Optional filter' }, projectId: { type: 'string', description: 'Optional project id; omit to use the active project' } } } },
   { name: 'save_memory', description: 'Save a durable memory/fact about the user or their story project for future chats. Use for stated preferences, world rules, decisions.', input_schema: { type: 'object', properties: { content: { type: 'string', description: 'The fact to remember' } }, required: ['content'] } },
@@ -33,6 +36,250 @@ const TOOL_DEFS = [
   { name: 'drop_skill', description: 'Switch a skill OFF for this chat when it no longer applies to the task. Accepts the skill id or name. Keeping the active set small stops overlapping skills from contradicting each other.', input_schema: { type: 'object', properties: { skill: { type: 'string', description: 'Skill id or name' } }, required: ['skill'] } },
   { name: 'web_fetch', description: 'Read one web page (http/https) as readable text: title, final url and the page text with markup removed. Use it to verify a fact, read the article behind a search result, or check a public page the user linked. Works without any API key. Text is capped at 20000 characters.', input_schema: { type: 'object', properties: { url: { type: 'string', description: 'Full http(s) URL' } }, required: ['url'] } }
 ];
+
+// v1.3.7: descriptions are written for the model, not for a UI tooltip. Each
+// one says WHEN to call the tool, WHAT it returns, and what to do when it
+// fails. Parameter descriptions are filled in here so the registry stays one
+// readable block, and a fallback guarantees no property is left undocumented.
+const TOOL_DOCS: Record<string, { description: string; properties?: Record<string, string> }> = {
+  save_note: {
+    description: 'Save or replace the planning note for this Chat (kind plan or brainstorm). Use it when the user wants to keep a plan or a set of options; Notes are later read by Agent and Writing. Returns { ok, id, kind, title }.',
+    properties: {
+      kind: 'Note kind: "plan" for a step-by-step plan, "brainstorm" for a set of options.',
+      title: 'Short note title; defaults to "Untitled note" when omitted.',
+      content: 'Complete note text to store. Replaces the existing note of this kind for this chat.',
+      projectId: 'Optional project id to attach the note to; omit to use the active project.'
+    }
+  },
+  read_notes: {
+    description: 'Read saved planning notes for this chat/project (plan and brainstorm) before planning or when the user mentions an earlier plan. Returns { count, notes } with full text and included flag.',
+    properties: {
+      kind: 'Optional filter: "plan" or "brainstorm". Omit to read both kinds.',
+      projectId: 'Optional project id; omit to use the active project (with no project, only global notes are read).'
+    }
+  },
+  save_memory: {
+    description: 'Store one durable fact about the user or their story for future chats: a stated preference, a world rule or a settled decision. Returns a short confirmation.',
+    properties: { content: 'The fact to remember, written as one clear sentence.' }
+  },
+  list_memories: {
+    description: 'List all saved long-term memories. Use before saving a memory or when the user asks what you remember. Returns an array of { id, content }.'
+  },
+  create_story_entry: {
+    description: 'Create one Story Bible entry (world, location, character, item or lore) for a project. Use read_story_bible first when it may already exist; use update_story_entry to change one. Returns { ok, id, kind, title } — keep the id for later edits.',
+    properties: {
+      kind: 'Entry type: world, location, character, item or lore.',
+      title: 'Exact entry title; story links use [[Title]], so keep it unique in the project.',
+      content: 'Full canon text for the entry. May use Markdown.',
+      tags: 'Optional list of short tags, e.g. ["lead", "act1"].',
+      projectId: 'Project id to write into; omit to use the active project.'
+    }
+  },
+  update_story_entry: {
+    description: 'Update an existing Story Bible entry found by id or exact current title. Pass only the fields that change. Use newTitle to rename; renaming does NOT rewrite [[old title]] links in chapters. Returns { ok, id, title }.',
+    properties: {
+      id: 'Entry id from read_story_bible or search_story (preferred).',
+      title: 'Exact current entry title; use when id is unknown.',
+      newTitle: 'New title when renaming the entry.',
+      content: 'Replacement full text; omit to keep the current text.',
+      tags: 'Replacement tag list; omit to keep current tags.'
+    }
+  },
+  search_story: {
+    description: 'Search Story Bible entries by keyword in titles, content, tags and attached reference file names/content. Returns { entries, files }. If a file body matches, call read_story_file for its full text. Prefer read_story_bible when you need all canon.',
+    properties: {
+      query: 'Keyword to match (case-insensitive substring).',
+      kind: 'Optional filter by kind: world, location, character, item or lore.'
+    }
+  },
+  read_story_bible: {
+    description: 'Read the WHOLE Story Bible of one project in a single call: all world, location, character, item and lore entries with full content, tags and attachment names. Call this before writing, revising or continuing so new prose stays consistent with canon. Returns { projectId, entryCount, entries, projectFiles }.',
+    properties: { projectId: 'Project id to read; omit to use the active project.' }
+  },
+  read_story_file: {
+    description: 'Read the full text of a reference file attached to a Story Bible entry or to a project. Call read_story_bible first to see attachment names; previews are capped at 60,000 characters and say when truncated. Returns { id, name, storyId, content, truncated }.',
+    properties: {
+      id: 'Attachment id when known (preferred).',
+      name: 'Exact attachment file name, case-insensitive; use when id is unknown.'
+    }
+  },
+  create_chapter: {
+    description: 'Create a new empty or pre-filled chapter in a project. For long prose, create it with a title and then add text with append_to_chapter in small sections. Returns { ok, id, title } — keep the id.',
+    properties: {
+      title: 'Chapter title; shown in the sidebar and exported manuscript.',
+      content: 'Optional initial chapter text; omit and use append_to_chapter for long prose.',
+      projectId: 'Project id to write into; omit to use the active project.'
+    }
+  },
+  update_chapter: {
+    description: 'Replace/update an existing chapter found by id or exact current title. Pass only fields that change; use append_to_chapter to add prose safely without overwriting. Previous text is saved to Text Dump when content changes. Returns { ok, id, title }.',
+    properties: {
+      id: 'Chapter id from list_chapters/read_chapter (preferred).',
+      title: 'Exact current chapter title to find it when id is unknown.',
+      newTitle: 'New title when renaming the chapter.',
+      content: 'Replacement chapter text. Warning: this replaces the whole chapter.',
+      status: 'New status: draft, revising or done.'
+    }
+  },
+  list_chapters: {
+    description: 'List every chapter of a project in reading order with id, title, status and word count. Call this before reading or updating a chapter when you do not have its id. Returns an array of { id, title, status, words }.',
+    properties: { projectId: 'Project id to list; omit to use the active project.' }
+  },
+  read_chapter: {
+    description: 'Read one chapter in full by id or exact current title, including its content, status and word count. Use before revising, continuing or answering questions about that chapter. Returns { id, title, status, content, words }.',
+    properties: {
+      id: 'Chapter id from list_chapters (preferred).',
+      title: 'Exact current chapter title; use when id is unknown.'
+    }
+  },
+  append_to_chapter: {
+    description: 'Add prose to the END (default) or BEGINNING of an existing chapter. Safer than update_chapter because existing text is never overwritten. Use for continuing drafts, adding scenes or inserting AI-written passages — split long prose across several calls. Returns { ok, id, title, words }.',
+    properties: {
+      id: 'Chapter id from list_chapters (preferred).',
+      title: 'Exact current chapter title to find it when id is unknown.',
+      content: 'The text to add; non-empty.',
+      where: 'Where to add it: "end" (default) or "beginning".'
+    }
+  },
+  search_text_dump: {
+    description: 'Search Text Dump, the recovery bin of prose displaced by AI edits or manual saves. Use before rewriting a passage the user liked, or when they ask to bring back/undo deleted prose. Returns matching rows with ids, chapter info, action, source and original text.',
+    properties: {
+      query: 'Words to find in displaced text or chapter title; leave empty to list newest entries.',
+      projectId: 'Optional project id; omit to search all projects.',
+      limit: 'Maximum rows to return, 1-20 (default 8).'
+    }
+  },
+  restore_text_dump: {
+    description: 'Put one Text Dump entry back into its chapter. Smart restore succeeds only when the chapter still matches what replaced the old text; otherwise it returns a conflict. Set force true ONLY after the user explicitly confirms overwriting newer prose. Returns { ok, chapterId, title }.',
+    properties: {
+      id: 'Text Dump row id from search_text_dump.',
+      force: 'Overwrite the current chapter even if it changed since (requires explicit user consent).'
+    }
+  },
+  create_project: {
+    description: 'Create a new story project. Call this FIRST when the user asks for a new story and no project exists; it returns the new project id. Pass that id as projectId to every later create_story_entry/create_chapter call. Returns { ok, id, name, next }.',
+    properties: {
+      name: 'Project/book title; required.',
+      description: 'One-line pitch or tagline.',
+      format: 'Work type: short-story, novel, book, fanfic or script (default novel).',
+      rating: 'Content rating: family, teen or mature (default teen).',
+      genre: 'Optional genre label, e.g. "fantasy" or "romance".',
+      targetChapters: 'Optional planned chapter count (0 = no target).',
+      targetWords: 'Optional planned word count (0 = no target).',
+      synopsis: 'Optional submission synopsis: protagonist, goal, conflict, stakes and ending.',
+      queryLetter: 'Optional query letter for agents and publishers.'
+    }
+  },
+  list_projects: {
+    description: 'List all story projects with id, name, format, rating, genre, chapter count and word total. Use when the user has several stories and you need to find the right project id. Returns an array.'
+  },
+  read_project: {
+    description: 'Read one project\'s full metadata (name, description, context, genre, format, rating, targets, synopsis, query letter) plus compact lists of its chapters and Story Bible entries. Use to orient yourself before editing a project.',
+    properties: { projectId: 'Project id to read; omit to use the active project.' }
+  },
+  update_project: {
+    description: 'Update an existing project\'s metadata: name, description, context, genre, format, rating, targets, synopsis or query letter. Pass only fields that change; use this for Submission Kit edits and title changes. Returns { ok, id, name, updated }.',
+    properties: {
+      projectId: 'Project id from list_projects; omit to use the active project.',
+      name: 'New project title.',
+      description: 'New one-line pitch/tagline.',
+      context: 'New background premise/context.',
+      genre: 'New genre label.',
+      format: 'New work type: short-story, novel, book, fanfic or script.',
+      rating: 'New content rating: family, teen or mature.',
+      targetChapters: 'New planned chapter count (0 = no target).',
+      targetWords: 'New planned word count (0 = no target).',
+      synopsis: 'New submission synopsis.',
+      queryLetter: 'New query letter for agents and publishers.'
+    }
+  },
+  web_search: {
+    description: 'Search the web for facts missing from the Story Bible: real places, dates, terminology, recent events, sources for research. Needs a search key in Settings; if none is configured, use web_fetch with a known URL. Returns { results: [{ title, url, snippet }] }.',
+    properties: {
+      query: 'What to search for, as natural language.',
+      limit: 'Number of results, 1-10; defaults to the value in Settings.'
+    }
+  },
+  web_fetch: {
+    description: 'Read one web page (http/https) as readable text: title, final URL and page text with markup removed. Use after web_search to verify a fact or read a linked source; works without an API key. Text is capped at 20,000 characters. Returns { title, url, text }.',
+    properties: { url: 'Full http(s) URL to read.' }
+  },
+  set_mode: {
+    description: 'Switch the working mode of this chat when the task changes: plan, brainstorm, write or edit. The user sees the switch immediately — use it instead of asking them to change it by hand. Returns { ok, mode }.',
+    properties: {
+      mode: 'Mode to switch to: plan, brainstorm, write or edit.',
+      reason: 'One short line shown to the user explaining the switch.'
+    }
+  },
+  list_skills: {
+    description: 'List available skills (reusable instruction packs such as continuity, line editing, pacing or worldbuilding) with description and whether each is active. Call before a task to find the best skill. Returns an array of { id, name, description, global, active }.'
+  },
+  use_skill: {
+    description: 'Switch a skill ON for this chat right before doing work it applies to. Accepts skill id or name and immediately returns the full instructions to follow in this turn. Returns { ok, id, name, instructions }.',
+    properties: {
+      skill: 'Skill id or name, e.g. "skill-continuity" or "Continuity Guardian".',
+      reason: 'One short line on why this skill fits the task.'
+    }
+  },
+  drop_skill: {
+    description: 'Switch a skill OFF for this chat when it no longer applies. Keep the active set small so overlapping skills do not fight each other. Returns { ok, id, name }.',
+    properties: { skill: 'Skill id or name to switch off; call list_skills if unsure.' }
+  }
+};
+
+const TOOL_EXTRA_PROPS: Record<string, Record<string, ToolProperty>> = {
+  create_story_entry: {
+    links: { type: 'array', items: { type: 'string' }, description: 'Optional list of related Story Bible entry ids.' }
+  },
+  update_story_entry: {
+    links: { type: 'array', items: { type: 'string' }, description: 'Replacement list of related Story Bible entry ids; omit to keep current links.' }
+  },
+  create_project: {
+    genre: { type: 'string', description: 'Optional genre label, e.g. "fantasy" or "romance".' },
+    targetChapters: { type: 'number', description: 'Optional planned chapter count (0 = no target).' },
+    targetWords: { type: 'number', description: 'Optional planned word count (0 = no target).' },
+    synopsis: { type: 'string', description: 'Optional submission synopsis: protagonist, goal, conflict, stakes and ending.' },
+    queryLetter: { type: 'string', description: 'Optional query letter for agents and publishers.' }
+  }
+};
+
+for (const def of TOOL_DEFS) {
+  for (const [key, prop] of Object.entries(TOOL_EXTRA_PROPS[def.name] || {})) {
+    if (!def.input_schema.properties[key]) def.input_schema.properties[key] = prop;
+  }
+  const doc = TOOL_DOCS[def.name];
+  if (doc) {
+    def.description = doc.description;
+    for (const [key, description] of Object.entries(doc.properties || {})) {
+      const prop = def.input_schema.properties[key];
+      if (prop) prop.description = description;
+    }
+  }
+  for (const prop of Object.values(def.input_schema.properties)) {
+    if (!prop.description) prop.description = 'See the tool description for how to use this value.';
+  }
+}
+
+TOOL_DEFS.push({
+  name: 'update_project',
+  description: TOOL_DOCS.update_project.description,
+  input_schema: {
+    type: 'object',
+    properties: {
+      projectId: { type: 'string', description: 'Project id from list_projects; omit to use the active project.' },
+      name: { type: 'string', description: 'New project title.' },
+      description: { type: 'string', description: 'New one-line pitch/tagline.' },
+      context: { type: 'string', description: 'New background premise/context.' },
+      genre: { type: 'string', description: 'New genre label.' },
+      format: { type: 'string', enum: ['short-story', 'novel', 'book', 'fanfic', 'script'], description: 'New work type.' },
+      rating: { type: 'string', enum: ['family', 'teen', 'mature'], description: 'New content rating.' },
+      targetChapters: { type: 'number', description: 'New planned chapter count (0 = no target).' },
+      targetWords: { type: 'number', description: 'New planned word count (0 = no target).' },
+      synopsis: { type: 'string', description: 'New submission synopsis.' },
+      queryLetter: { type: 'string', description: 'New query letter for agents and publishers.' }
+    }
+  }
+});
 
 const NOTE_TOOL_NAMES = new Set(['save_note', 'read_notes']);
 const WEB_TOOL_NAMES = new Set(['web_search', 'web_fetch']);
@@ -96,7 +343,7 @@ export async function executeToolCall(call: ToolCall, ctx: ToolContext = {}): Pr
     return JSON.stringify({ error: `Tool "${call.name}" is disabled: the MCP category is off for this session.` });
   }
   if (!isMcpCall && ctx.allowedTools && !ctx.allowedTools.includes(call.name)) {
-    return JSON.stringify({ error: `Tool "${call.name}" is disabled by the current tool categories.` });
+    return JSON.stringify({ error: `Tool "${call.name}" is disabled by the current tool categories. Do not call it again in this run; ask the user to enable its category in the Tools menu, or continue with the tools you have.` });
   }
   // Chat's note/web guard also covers a Web switch that is off. Agent has no
   // scope guard, so enforce the same switch before a network call can happen.
@@ -237,16 +484,68 @@ export function executeTool(call: ToolCall, ctx: ToolContext = {}): string {
       }
       case 'create_project': {
         const projectName = String(input.name || '').trim();
-        if (!projectName) return JSON.stringify({ error: 'create_project needs a name.' });
+        if (!projectName) return JSON.stringify({ error: 'create_project needs a name. Pass the book title as name.' });
         const row = handleDb('createProject', {
           name: projectName,
           description: String(input.description || ''),
           format: input.format || 'novel',
-          rating: input.rating || 'teen'
+          rating: input.rating || 'teen',
+          genre: String(input.genre || ''),
+          targetChapters: input.targetChapters ?? 0,
+          targetWords: input.targetWords ?? 0,
+          synopsis: String(input.synopsis || ''),
+          queryLetter: String(input.queryLetter ?? input.query_letter ?? '')
         }) as any;
         // The run keeps its own project id on purpose: ctx.projectId is fixed
         // for the whole generation, so later calls must pass this id explicitly.
-        return JSON.stringify({ ok: true, id: row?.id, name: row?.name, next: 'Pass this id as projectId on every later call.' });
+        return JSON.stringify({ ok: true, id: row?.id, name: row?.name, next: 'Pass this id as projectId on every later create_story_entry, create_chapter, update_project or read_* call.' });
+      }
+      case 'update_project': {
+        const explicitId = String(input.projectId || input.id || '').trim();
+        const projectId = explicitId || resolveProject(input, ctx.projectId);
+        if (!projectId) return JSON.stringify({ error: 'No project exists yet. Call list_projects first, or create_project to start one.' });
+        const existing = (handleDb('listProjects', {}) as any[]).find((p) => p.id === projectId);
+        if (!existing) return JSON.stringify({ error: `Project not found: ${projectId}. Call list_projects to get a valid project id.` });
+        const patch: Record<string, unknown> = { id: existing.id };
+        let touched = 0;
+        if (input.name !== undefined) {
+          const name = String(input.name || '').trim();
+          if (!name) return JSON.stringify({ error: 'update_project: name cannot be empty.' });
+          patch.name = name;
+          touched++;
+        }
+        for (const [key, dbKey] of [['description', 'description'], ['context', 'context'], ['genre', 'genre'], ['synopsis', 'synopsis']] as const) {
+          if (typeof input[key] === 'string') { patch[dbKey] = input[key]; touched++; }
+        }
+        const queryLetter = input.queryLetter ?? input.query_letter;
+        if (typeof queryLetter === 'string') { patch.query_letter = queryLetter; touched++; }
+        if (input.format !== undefined) {
+          if (!['short-story', 'novel', 'book', 'fanfic', 'script'].includes(input.format)) {
+            return JSON.stringify({ error: 'update_project: format must be short-story, novel, book, fanfic or script.' });
+          }
+          patch.format = input.format;
+          touched++;
+        }
+        if (input.rating !== undefined) {
+          if (!['family', 'teen', 'mature'].includes(input.rating)) {
+            return JSON.stringify({ error: 'update_project: rating must be family, teen or mature.' });
+          }
+          patch.rating = input.rating;
+          touched++;
+        }
+        if (input.targetChapters !== undefined) {
+          patch.target_chapters = Math.max(0, Math.round(Number(input.targetChapters) || 0));
+          touched++;
+        }
+        if (input.targetWords !== undefined) {
+          patch.target_words = Math.max(0, Math.round(Number(input.targetWords) || 0));
+          touched++;
+        }
+        if (!touched) {
+          return JSON.stringify({ error: 'update_project needs at least one field to change: name, description, context, genre, format, rating, targetChapters, targetWords, synopsis or queryLetter.' });
+        }
+        const row = handleDb('updateProject', patch) as any;
+        return JSON.stringify({ ok: true, id: row?.id, name: row?.name, updated: Object.keys(patch).filter((k) => k !== 'id') });
       }
       case 'set_mode': {
         const mode = String(input.mode || '');
@@ -327,7 +626,7 @@ export function executeTool(call: ToolCall, ctx: ToolContext = {}): string {
       }
       case 'update_story_entry': {
         const entry = findStory(input.id, input.title);
-        if (!entry) return JSON.stringify({ error: 'Story entry not found.' });
+        if (!entry) return JSON.stringify({ error: 'Story entry not found. Call search_story or read_story_bible to get the exact id and title, then retry.' });
         // If the model ALSO passed a new title, treat `title` as the rename;
         // otherwise fall back to newTitle. (The old version always wrote the
         // current title back, so renaming an entry was impossible.)
@@ -397,7 +696,7 @@ export function executeTool(call: ToolCall, ctx: ToolContext = {}): string {
         const found = id
           ? files.find((f) => f.id === id)
           : files.find((f) => String(f.name).toLowerCase() === name);
-        if (!found) return JSON.stringify({ error: 'Attachment not found.' });
+        if (!found) return JSON.stringify({ error: 'Attachment not found. Call read_story_bible (or search_story) and pass an attachment name from its list, or its id.' });
         const row = handleDb('getStoryFile', { id: found.id }) as any;
         // A single 2 MB attachment would otherwise dominate the whole context
         // window. The model gets the head of the file plus a clear notice.
@@ -421,7 +720,7 @@ export function executeTool(call: ToolCall, ctx: ToolContext = {}): string {
       }
       case 'update_chapter': {
         const ch = findChapter(input, ctx.projectId);
-        if (!ch) return JSON.stringify({ error: 'Chapter not found.' });
+        if (!ch) return JSON.stringify({ error: 'Chapter not found. Call list_chapters with projectId to get the exact chapter id and title, then retry.' });
         // Same rename fix as update_story_entry: a fresh `newTitle` renames,
         // a bare `title` that matches the current one is just the lookup key.
         const newTitle = (input.newTitle ?? (input.title && input.title !== ch.title ? input.title : ch.title)).toString();
@@ -446,14 +745,14 @@ export function executeTool(call: ToolCall, ctx: ToolContext = {}): string {
       }
       case 'list_chapters': {
         const projectId = resolveProject(input, ctx.projectId);
-        if (!projectId) return JSON.stringify([]);
+        if (!projectId) return JSON.stringify({ error: 'No project exists yet. Call create_project first, then pass its id as projectId.' });
         const chapters = handleDb('listChapters', { projectId }) as any[];
         return JSON.stringify(chapters.map((c: any) => ({ id: c.id, title: c.title, status: c.status, words: wordCount(c.content || '') })));
       }
       case 'read_chapter': {
         const ch = findChapter(input, ctx.projectId);
-        if (!ch) return JSON.stringify({ error: 'Chapter not found.' });
-        return JSON.stringify({ id: ch.id, title: ch.title, status: ch.status, content: ch.content });
+        if (!ch) return JSON.stringify({ error: 'Chapter not found. Call list_chapters with projectId to get the exact chapter id and title, then retry.' });
+        return JSON.stringify({ id: ch.id, title: ch.title, status: ch.status, words: wordCount(ch.content || ''), content: ch.content });
       }
       case 'search_text_dump': {
         const limit = Math.max(1, Math.min(20, Number(input.limit) || 8));
@@ -505,7 +804,7 @@ export function executeTool(call: ToolCall, ctx: ToolContext = {}): string {
       }
       case 'append_to_chapter': {
         const ch = findChapter(input, ctx.projectId);
-        if (!ch) return JSON.stringify({ error: 'Chapter not found.' });
+        if (!ch) return JSON.stringify({ error: 'Chapter not found. Call list_chapters with projectId to get the exact chapter id and title, then retry.' });
         const addition = String(input.content || '');
         if (!addition.trim()) return JSON.stringify({ error: 'Nothing to append — content was empty.' });
         const base = String(ch.content || '');
@@ -519,7 +818,7 @@ export function executeTool(call: ToolCall, ctx: ToolContext = {}): string {
         const projects = handleDb('listProjects', {}) as any[];
         const allChapters = handleDb('listAllChapters', {}) as any[];
         return JSON.stringify(projects.map((p) => ({
-          id: p.id, name: p.name, format: p.format, rating: p.rating,
+          id: p.id, name: p.name, format: p.format, rating: p.rating, genre: p.genre || '',
           description: p.description,
           chapters: allChapters.filter((c) => c.project_id === p.id).length,
           words: allChapters.filter((c) => c.project_id === p.id).reduce((a, c) => a + wordCount(c.content || ''), 0)
@@ -529,7 +828,7 @@ export function executeTool(call: ToolCall, ctx: ToolContext = {}): string {
         const projectId = resolveProject(input, ctx.projectId);
         if (!projectId) return JSON.stringify({ error: 'No project exists yet. Call create_project first, then pass its id as projectId.' });
         const p = (handleDb('listProjects', {}) as any[]).find((x) => x.id === projectId);
-        if (!p) return JSON.stringify({ error: 'Project not found.' });
+        if (!p) return JSON.stringify({ error: `Project not found: ${projectId}. Call list_projects to get a valid project id.` });
         const chapters = (handleDb('listChapters', { projectId }) as any[]).map((c) => ({ id: c.id, title: c.title, status: c.status, words: wordCount(c.content || '') }));
         const bible = (handleDb('listStory', {}) as any[])
           .filter((e) => e.project_id === projectId)
@@ -538,12 +837,15 @@ export function executeTool(call: ToolCall, ctx: ToolContext = {}): string {
           .map((f) => ({ name: f.name, storyId: f.story_id }));
         return JSON.stringify({
           id: p.id, name: p.name, description: p.description, context: p.context,
-          format: p.format, rating: p.rating,
+          genre: p.genre || '', format: p.format, rating: p.rating,
+          targetChapters: Number(p.target_chapters) || 0, targetWords: Number(p.target_words) || 0,
+          wordCount: chapters.reduce((sum, c) => sum + c.words, 0),
+          synopsis: p.synopsis || '', query_letter: p.query_letter || '',
           chapters, bible, files
         });
       }
       default:
-        return JSON.stringify({ error: `Unknown tool: ${name}` });
+        return JSON.stringify({ error: `Unknown tool: ${name}. Use only a tool name from the tool definitions in this request.` });
     }
   } catch (e: any) {
     return JSON.stringify({ error: e?.message || String(e) });

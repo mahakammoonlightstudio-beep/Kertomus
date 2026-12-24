@@ -25,11 +25,11 @@ Daftar isi: [harga & gratis](#harga--gratis) · [privasi & data](#privasi--data)
 
 EN:
 
-> No catch — it's MIT-licensed open source, so you can check exactly what the app does. There's no server to pay for: everything runs on your machine, and you bring your own AI key (or run a local model, which costs nothing at all). If you ever want to support development, there's a donate link in the README, but the app itself has no locked features.
+> No catch — it's MIT-licensed open source, so you can check exactly what the app does. There's no server to pay for: everything runs on your machine, and you bring your own AI key (or run a local model, which costs nothing at all). If you ever want to support development, there's a Support card on the Home screen and in Settings → Support, but the app itself has no locked features.
 
 ID:
 
-> Nggak ada tangkapannya — open source lisensi MIT, jadi semua yang dilakukan app-nya bisa kamu audit sendiri. Nggak ada server yang harus saya bayar: semuanya jalan di komputermu, dan AI-nya pakai API key-mu sendiri (atau model lokal yang benar-benar nol biaya). Kalau mau dukung pengembangan ada link donate di README, tapi semua fitur terbuka tanpa bayar.
+> Nggak ada tangkapannya — open source lisensi MIT, jadi semua yang dilakukan app-nya bisa kamu audit sendiri. Nggak ada server yang harus saya bayar: semuanya jalan di komputermu, dan AI-nya pakai API key-mu sendiri (atau model lokal yang benar-benar nol biaya). Kalau mau dukung pengembangan ada kartu dukungan di Home dan di Pengaturan → Support, tapi semua fitur terbuka tanpa bayar.
 
 **Q: "How do you plan to make money?" / "Cara cari cuan-nya gimana?"**
 
@@ -135,11 +135,11 @@ ID:
 
 EN:
 
-> The builds are unsigned (code signing certificates cost money the project doesn't have yet), so macOS flags them. Right-click the app → Open the first time, or run `xattr -cr /Applications/OpenPlot\ AI.app`. That's a one-time thing.
+> The builds are unsigned (code signing certificates cost money the project doesn't have yet), so macOS flags them. Right-click the app → Open the first time, or run `xattr -cr /Applications/Kertomus.app`. That's a one-time thing.
 
 ID:
 
-> Build-nya belum ditandatangani (sertifikat code signing mahal untuk proyek sebesar ini sekarang), jadi macOS menandainya. Klik kanan app → Open saat pertama, atau jalankan `xattr -cr /Applications/OpenPlot\ AI.app`. Cuma sekali saja.
+> Build-nya belum ditandatangani (sertifikat code signing mahal untuk proyek sebesar ini sekarang), jadi macOS menandainya. Klik kanan app → Open saat pertama, atau jalankan `xattr -cr /Applications/Kertomus.app`. Cuma sekali saja.
 
 **Q: "Is there a mobile version?" / "Ada versi HP?"**
 

@@ -157,6 +157,7 @@ CREATE TABLE IF NOT EXISTS projects (
   context TEXT DEFAULT '', format TEXT DEFAULT 'novel', rating TEXT DEFAULT 'teen',
   genre TEXT DEFAULT '', target_chapters INTEGER DEFAULT 0,
   target_words INTEGER DEFAULT 0, cover TEXT DEFAULT '',
+  synopsis TEXT DEFAULT '', query_letter TEXT DEFAULT '',
   created_at INTEGER, updated_at INTEGER
 );
 CREATE TABLE IF NOT EXISTS folders (
@@ -274,6 +275,11 @@ CREATE INDEX IF NOT EXISTS idx_message_files_message ON message_files(message_id
 CREATE INDEX IF NOT EXISTS idx_message_files_chat ON message_files(chat_id);
 CREATE INDEX IF NOT EXISTS idx_notes_project ON notes(project_id);
 CREATE INDEX IF NOT EXISTS idx_notes_chat_kind ON notes(chat_id, kind);
+CREATE INDEX IF NOT EXISTS idx_chats_project ON chats(project_id);
+CREATE INDEX IF NOT EXISTS idx_chats_folder ON chats(folder_id);
+CREATE INDEX IF NOT EXISTS idx_text_dump_chapter ON text_dump(chapter_id);
+CREATE INDEX IF NOT EXISTS idx_versions_chapter_created ON chapter_versions(chapter_id, created_at);
+CREATE INDEX IF NOT EXISTS idx_projects_updated ON projects(updated_at);
 `;
 
 /**
@@ -292,7 +298,7 @@ CREATE INDEX IF NOT EXISTS idx_notes_chat_kind ON notes(chat_id, kind);
  * A column/table that already exists is skipped, so partially-migrated and
  * pre-1.2 databases (user_version = 0 with a modern shape) both upgrade safely.
  */
-export const SCHEMA_VERSION = 19;
+export const SCHEMA_VERSION = 20;
 
 function readUserVersion(): number {
   try {
@@ -646,6 +652,22 @@ const MIGRATIONS: { version: number; run: () => void }[] = [
       // its Base URL is public, so an Ollama box behind a tunnel or a domain
       // still gets the lean local agent.md and reasoning_effort control.
       addColumn('providers', 'local', 'INTEGER DEFAULT 0');
+    }
+  },
+  {
+    version: 20,
+    run() {
+      // Revision Desk and Submission Kit (v1.3.7): project-level synopsis and
+      // query letter, plus indexes for the project/folder/revision lookups the
+      // new desk and existing views rely on. Additive only, so existing rows,
+      // keys and chats are never rewritten.
+      addColumn('projects', 'synopsis', "TEXT DEFAULT ''");
+      addColumn('projects', 'query_letter', "TEXT DEFAULT ''");
+      execRaw('CREATE INDEX IF NOT EXISTS idx_chats_project ON chats(project_id)');
+      execRaw('CREATE INDEX IF NOT EXISTS idx_chats_folder ON chats(folder_id)');
+      execRaw('CREATE INDEX IF NOT EXISTS idx_text_dump_chapter ON text_dump(chapter_id)');
+      execRaw('CREATE INDEX IF NOT EXISTS idx_versions_chapter_created ON chapter_versions(chapter_id, created_at)');
+      execRaw('CREATE INDEX IF NOT EXISTS idx_projects_updated ON projects(updated_at)');
     }
   }
 ];
@@ -1350,8 +1372,10 @@ export function handleDb(op: string, payload: any): any {
       // snake_case names, so create ignoring them silently dropped targets.
       const targetChapters = payload.targetChapters ?? payload.target_chapters;
       const targetWords = payload.targetWords ?? payload.target_words;
-      run('INSERT INTO projects (id, name, description, context, format, rating, genre, target_chapters, target_words, cover, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)',
-        [id, payload.name, payload.description || '', payload.context || '', payload.format || 'novel', payload.rating || 'teen', payload.genre || '', Math.max(0, Math.round(Number(targetChapters) || 0)), Math.max(0, Math.round(Number(targetWords) || 0)), String(payload.cover || ''), now, now]);
+      const synopsis = payload.synopsis ?? payload.synopsisText ?? '';
+      const queryLetter = payload.query_letter ?? payload.queryLetter ?? '';
+      run('INSERT INTO projects (id, name, description, context, format, rating, genre, target_chapters, target_words, cover, synopsis, query_letter, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+        [id, payload.name, payload.description || '', payload.context || '', payload.format || 'novel', payload.rating || 'teen', payload.genre || '', Math.max(0, Math.round(Number(targetChapters) || 0)), Math.max(0, Math.round(Number(targetWords) || 0)), String(payload.cover || ''), String(synopsis || ''), String(queryLetter || ''), now, now]);
       return get('SELECT * FROM projects WHERE id = ?', [id]);
     }
     case 'updateProject': {
@@ -1359,7 +1383,8 @@ export function handleDb(op: string, payload: any): any {
       // context string must still be able to CLEAR the field).
       const colMap: Record<string, string> = {
         name: 'name', description: 'description', context: 'context', format: 'format', rating: 'rating',
-        genre: 'genre', target_chapters: 'target_chapters', target_words: 'target_words', cover: 'cover'
+        genre: 'genre', target_chapters: 'target_chapters', target_words: 'target_words', cover: 'cover',
+        synopsis: 'synopsis', query_letter: 'query_letter'
       };
       const sets: string[] = [];
       const vals: any[] = [];

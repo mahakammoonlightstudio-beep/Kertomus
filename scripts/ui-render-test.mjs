@@ -134,7 +134,7 @@ try {
 const { smoke } = require(outfile);
 const views = smoke();
 
-for (const name of ['app', 'story-agent', 'story', 'settings', 'chat', 'writeHome', 'agentHome', 'notes', 'chapters', 'flow']) {
+for (const name of ['app', 'story-agent', 'story', 'settings', 'chat', 'writeHome', 'agentHome', 'notes', 'chapters', 'flow', 'revision']) {
   const err = views[name + 'Error'];
   check(`renders ${name} without crashing`, !err, err ? err.split('\n').slice(0, 2).join(' | ') : '');
 }
@@ -222,6 +222,14 @@ check('general section owns language, layout and the studio snapshot',
   && /set-ui-layout/.test(views['settings-general'] || '')
   && /Studio at a glance/.test(views['settings-general'] || '')
   && !/set-language/.test(views['settings-appearance'] || ''));
+check('revision desk renders its empty state and appears in the sidebar',
+  /revdesk-page/.test(views.revision || '') && /No book to revise yet/.test(views.revision || '')
+  && /Revision Desk/.test(views.app || '') && /revdesk-empty/.test(views.revision || ''));
+check('chat behavior toolbar exposes Save, Reset and Restore template',
+  /behavior-toolbar/.test(views['settings-behavior'] || '')
+  && /Save changes/.test(views['settings-behavior'] || '')
+  && /Reset to defaults/.test(views['settings-behavior'] || '')
+  && /Restore original template/.test(views['settings-behavior'] || ''));
 check('chat behavior groups voice, per-desk tools, reasoning, composer and web research',
   /behavior-settings/.test(views['settings-behavior'] || '')
   && /set-chat-tool-calling/.test(views['settings-behavior'] || '')

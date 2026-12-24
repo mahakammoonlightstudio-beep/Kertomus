@@ -14,8 +14,9 @@ import {
 export const DONATE_URL = 'https://sociabuzz.com/mahakam_moonlight_studio/tribe';
 export const SAWERIA_URL = 'https://saweria.co/MahakamMoonStudio';
 export const PAYPAL_URL = 'https://www.paypal.com/paypalme/mrfozan';
+export const PRODUCT_HUNT_URL = 'https://www.producthunt.com/products/kertomus?utm_source=other&utm_medium=social';
 // Donation channels — shown everywhere support is mentioned (About, Settings,
-// welcome screen, native Help menu) so users can pick their platform.
+// welcome screen, sidebar, native Help menu) so users can pick their platform.
 export const DONATE_LINKS: { id: string; name: string; url: string }[] = [
   { id: 'sociabuzz', name: 'SociaBuzz', url: DONATE_URL },
   { id: 'saweria', name: 'Saweria', url: SAWERIA_URL },
@@ -645,7 +646,7 @@ export const useData = create<DataState>((set, get) => ({
 //   runSkill      -> skill id (or name) to apply to the next message
 
 /** Routes a navigate automation may switch to (kept in sync with SettingsView). */
-export const NAVIGABLE_ROUTES = ['home', 'chat', 'agent', 'write', 'story', 'story-agent', 'flow', 'chapters', 'projects', 'stats', 'dump', 'notes', 'settings', 'about'];
+export const NAVIGABLE_ROUTES = ['home', 'chat', 'agent', 'write', 'story', 'story-agent', 'flow', 'chapters', 'revision', 'projects', 'stats', 'dump', 'notes', 'settings', 'about'];
 
 // ---------- automations v2 (Task 14) ----------
 

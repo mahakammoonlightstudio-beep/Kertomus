@@ -17,6 +17,7 @@ export const UI_ROUTES = [
   'story-agent',
   'story',
   'chapters',
+  'revision',
   'flow',
   'projects',
   'stats',

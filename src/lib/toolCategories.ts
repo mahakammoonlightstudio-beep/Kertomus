@@ -45,7 +45,7 @@ export const TOOL_CATEGORIES: ToolCategory[] = [
   },
   {
     id: 'projects', labelKey: 'toolMenu.projects', icon: 'folder',
-    tools: ['create_project', 'list_projects', 'read_project'],
+    tools: ['create_project', 'list_projects', 'read_project', 'update_project'],
     desks: ['agent']
   },
   {

@@ -1,69 +1,55 @@
 # YouTube Community posts
 
-Batas sekitar 500 karakter per post — simpan yang terpanjang sebagai teks utama,
-yang pendek sebagai cadangan. Tautan di Community post tidak selalu bisa
-di-clickable; jika tidak aktif, sebutkan "download link in the channel header" dan
-pasang link landing page di deskripsi video terbaru.
-
-Semua link unduhan mengarah ke landing page (otomatis deteksi OS), bukan ke
-halaman releases: https://mahakammoonlightstudio-beep.github.io/OpenPlot-AI/
-
-Waktu baik: 19.00–21.00 WIB. Satu post per bahasa, pilih sesuai bahasa yang
-dominan di channel — jika channel berbahasa campuran, post EN lebih dulu, ID
-menyusul beberapa hari kemudian.
+Hook pertama selalu sama: **AI deleted your paragraph. Kertomus gives it back.**
+Tautan di Community post tidak selalu bisa di-clickable; jika tidak aktif,
+sebutkan "link in the channel header" dan pasang link di deskripsi video terbaru.
 
 ---
 
 ## Post utama (English)
 
-> I got so bored of writing stories across five browser tabs and a stray .txt file that I built my own writing platform. And it's free.
+> AI deleted your paragraph. Kertomus gives it back.
 >
-> OpenPlot AI is a desktop story studio for Windows, macOS and Linux:
+> Kertomus is a free, open-source, local-first writing studio for Windows, macOS and Linux:
 >
-> • AI chat with any provider — OpenAI, Anthropic, Groq, or fully local via Ollama and LM Studio
-> • Story bible: worlds, characters, lore, all linked and searchable
-> • Chapters with focus mode and version history
-> • Three-act Story Flow board
-> • Writing streaks and stats that keep you honest
+> • Text Dump keeps displaced prose after every AI rewrite or manual save — preview, copy, or restore it
+> • A real Story Bible the Agent reads with tools
+> • Chapters with version history and a three-act board
+> • New Revision Desk, guided Agent revision passes and standard manuscript DOCX export
+> • Any model: OpenAI, Anthropic, Ollama, LM Studio or a compatible endpoint
 >
-> No account, no cloud, no telemetry — your data stays in a local SQLite database. Open source, MIT. The macOS dmg is a universal binary: one download for Intel and Apple silicon.
+> No account, no cloud, no telemetry. MIT licensed.
 >
-> Free download (auto-detects your OS): https://mahakammoonlightstudio-beep.github.io/OpenPlot-AI/
-
-**Gambar:** `docs/review/01-chat.png` (Community hanya satu gambar per post —
-pilih screenshot yang paling "sales"; alternatif kuat: `11-theme-light-paper.png`).
-
-Karakter (perkiraan): ~790. Jika melewati batas, potong bullet "Story Flow" dan
-"gambar" jadi: `• Story board, streaks, and export to EPUB`.
+> Free download: https://mahakammoonlightstudio-beep.github.io/Kertomus/
+> Product Hunt: https://www.producthunt.com/products/kertomus
 
 ---
 
 ## Post utama (Bahasa Indonesia)
 
-> Bosan nulis cerita pake lima tab browser plus file .txt nyasar, akhirnya saya bikin sendiri platform menulisnya. Dan ini gratis.
+> AI menghapus paragrafmu. Kertomus mengembalikannya.
 >
-> OpenPlot AI — studio cerita desktop untuk Windows, macOS, dan Linux:
+> Kertomus adalah studio menulis gratis, open source, dan local-first untuk Windows, macOS, dan Linux:
 >
-> • Chat AI dengan provider apa saja — OpenAI, Anthropic, Groq, atau lokal penuh lewat Ollama dan LM Studio
-> • Story bible: dunia, karakter, lore, semua terhubung dan bisa dicari
-> • Chapter dengan focus mode dan version history
-> • Papan Story Flow tiga babak
-> • Streak dan statistik menulis biar konsisten
+> • Text Dump menyimpan prosa yang tergeser setelah tulis ulang AI atau simpan manual — pratinjau, salin, atau pulihkan
+> • Story Bible sungguhan yang dibaca Agent lewat tools
+> • Bab dengan riwayat versi dan papan tiga babak
+> • Revision Desk baru, pass revisi terpandu di Agent, dan ekspor naskah standar DOCX
+> • Model apa saja: OpenAI, Anthropic, Ollama, LM Studio, atau endpoint kompatibel
 >
-> Tanpa akun, tanpa cloud, tanpa telemetry — datamu aman di database SQLite lokal. Open source, MIT. Dmg macOS-nya universal: satu unduhan untuk Intel dan Apple silicon.
+> Tanpa akun, tanpa cloud, tanpa telemetri. Lisensi MIT.
 >
-> Unduh gratis (deteksi OS otomatis): https://mahakammoonlightstudio-beep.github.io/OpenPlot-AI/
-
-**Gambar:** `docs/review/01-chat.png` atau `11-theme-light-paper.png`.
+> Unduh gratis: https://mahakammoonlightstudio-beep.github.io/Kertomus/id/
+> Product Hunt: https://www.producthunt.com/products/kertomus
 
 ---
 
-## Cadangan pendek (<500 karakter)
+## Cadangan pendek
 
 EN:
 
-> Bored of writing stories across five tabs and a stray .txt file, I finally built my own: OpenPlot AI. Free, open source, runs locally — AI chat with any provider (incl. local Ollama), story bible, chapters with version history, writing stats, and a universal macOS dmg. Windows/macOS/Linux: https://github.com/mahakammoonlightstudio-beep/OpenPlot-AI
+> AI deleted your paragraph. Kertomus gives it back. Free, open-source, local-first writing studio: Text Dump restores displaced prose, Story Bible, chapters, Revision Desk, DOCX export. https://mahakammoonlightstudio-beep.github.io/Kertomus/
 
 ID:
 
-> Bosan nulis cerita pake lima tab plus file .txt nyasar, akhirnya saya bikin sendiri: OpenPlot AI. Gratis, open source, jalan lokal — chat AI provider apa saja (termasuk Ollama lokal), story bible, chapter dengan version history, statistik menulis, dan dmg macOS universal. Windows/macOS/Linux: https://github.com/mahakammoonlightstudio-beep/OpenPlot-AI
+> AI menghapus paragrafmu. Kertomus mengembalikannya. Studio menulis gratis, open source, local-first: Text Dump memulihkan prosa, Story Bible, bab, Revision Desk, ekspor DOCX. https://mahakammoonlightstudio-beep.github.io/Kertomus/id/

@@ -2,6 +2,35 @@
 
 All notable changes to Kertomus are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.3.7] — 2026-12-17
+
+> The Revision Desk and Submission Kit edition. A book now gets an offline
+> continuity audit, guided Agent passes and a standard manuscript DOCX, while
+> Agent tools and Chat Behavior become clearer to use.
+
+### Added
+- **Revision Desk.** A new page in the Story/Chapters section (and Command Palette) audits the active project without calling a model: broken `[[Entry]]` wiki links, Story Bible entries never linked or mentioned, empty chapters, stale entry-to-entry links, and per-chapter entry usage bars. Each finding links straight to the chapter or the Story Bible.
+- **Guided revision passes.** Pick a chapter and a pass — Line edit, Continuity, Pacing or Dialogue — and Agent receives a precise brief naming the project id and chapter id. It reads the chapter and Story Bible first, returns prioritized findings with before/after suggestions, and does not rewrite the chapter unless you ask. Agent tools switch on automatically when needed.
+- **Submission Kit.** Projects gain a persistent synopsis and query letter (schema 20: `projects.synopsis`, `projects.query_letter`), edited from the Revision Desk with live word counts and an unsaved-changes badge.
+- **Standard manuscript DOCX.** Export a Word manuscript from the Revision Desk or the Projects export menu: title page, Times New Roman 12 pt, double spacing, 1-inch margins, first-line indent, and each chapter on a new page. The builder lives in the main process with the existing ZIP writer — no new dependency. Beta (1.5 spacing) and ebook presets are also available in `electron/docx.ts`.
+- **Explicit Chat Behavior actions.** Settings → Chat Behavior now has **Save changes**, **Reset to defaults** and **Restore original template** buttons. Auto-save still runs as you edit; Save confirms the settings rows are written, Reset asks first and restores every behavior default, and Restore template loads a short shipped house-rules template into the default system prompt.
+- **Better Agent tool schemas.** Every tool and parameter now carries a plain-language description saying when to call it and what it returns. New `update_project` edits a project's title, pitch, context, genre, format, rating, targets, synopsis and query letter. `create_project` accepts genre, targets and submission fields; `read_project` returns them plus chapter word totals; `read_chapter` returns its word count.
+
+### Changed
+- **SQLite layout hardening.** Schema 20 adds the two submission columns and indexes for project/folder chats, Text Dump lookups, chapter versions by date and recently updated projects. The migration is additive only; existing rows, keys and chats stay untouched and the existing pre-migration backup still runs.
+- **Tool errors tell the model what to do next.** Missing chapters and entries point to `list_chapters`, `list_projects`, `search_story` or `read_story_bible`; disabled categories say not to retry and to ask the user to enable the category; `update_project` with no fields lists the accepted fields. The Agent protocol now says to read before changing, use `append_to_chapter` for long prose, and never claim success without `ok: true`.
+- **Studio polish.** Revision Desk is now composed as a compact masthead, a four-figure snapshot strip, an audit and Bible-usage spread, and full-width pass and Submission Kit sheets, with no horizontal overflow at any window width. Chat Behavior has one action bar with a single Reset, and the Temperature slider uses a token-coloured track and thumb instead of browser blue. Focus rings and scrollbars are consistent across themes, and page cards share a calmer radius and surface.
+- **Navigation fixes.** The Story sidebar item now shows its active state, and Revision Desk is reachable from the sidebar, Command Palette, automations and position restore.
+- **One story, repeated everywhere.** The hook "AI deleted your paragraph. Kertomus gives it back." now leads the README and website, appears on the app welcome screen and About page, and sets the package description, Product Hunt listing and social posts. The README gives Text Dump its own section so the promise has a concrete feature behind it.
+- **Support is easy to find.** Home shows a support card with SociaBuzz, Saweria and PayPal; the sidebar has a permanent Donate button; Settings → Support opens on the donation card; About and Settings → About link Product Hunt; and the website adds a support band above the footer plus Product Hunt in the nav and footer.
+- **1.3.7 site and docs.** The website, release archive, RSS feed, OG cards, Plugin API page, Security boundary, Linux key guide and fallback version strings report 1.3.7, with a 1.3.7 release announcement.
+
+### Fixed
+- **Story route active state.** The Story item in the sidebar never highlighted when open; it now follows the current route like every other item.
+- **Chat Behavior readability.** Save, Reset and Restore original template sit together in one toolbar above the cards; the duplicate section Reset in the page header is gone.
+- **Accessible, theme-safe Revision Desk and Chat Behavior.** Every Chat Behavior input now has a programmatic label, the Temperature slider has a 26px target, toggle switches grow to a 40×24px target, and the unsaved badge is a stable live region. Secondary text, severity labels, the slider fill and the Bible usage bars use scoped inks that clear WCAG AA contrast on all 15 themes, including Nord, Sepia and Sandstone.
+- **Revision Desk layout and copy.** Bible usage no longer drops 18px below the audit panel at wide widths; long submission buttons, DOCX hint and toolbar actions wrap cleanly at narrow widths; placeholders show examples instead of instructions; error toasts name the next step.
+
 ## [1.3.6] — 2026-12-08
 
 > The local-reasoning edition. Turning thinking off now reaches Ollama and
@@ -366,6 +395,7 @@ Initial public release. A local-first AI chat and story-writing studio for Windo
 - Markdown rendering during streaming is throttled to animation frames.
 - Database persistence debounced to 1200 ms; DevTools no longer open automatically in development (opt-in with `OPENPLOT_DEVTOOLS=1`).
 
+[1.3.7]: https://github.com/mahakammoonlightstudio-beep/Kertomus/compare/v1.3.6...v1.3.7
 [1.3.6]: https://github.com/mahakammoonlightstudio-beep/Kertomus/compare/v1.3.5...v1.3.6
 [1.3.5]: https://github.com/mahakammoonlightstudio-beep/Kertomus/compare/v1.3.1...v1.3.5
 [1.3.1]: https://github.com/mahakammoonlightstudio-beep/Kertomus/compare/v1.3.0...v1.3.1

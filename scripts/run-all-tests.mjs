@@ -58,6 +58,8 @@ const GROUPS = {
     'agent-e2e-test.mjs', // one agent run: project + 12 bible entries + chapter (15 rounds)
     'tool-progress-test.mjs', // tool result → readable progress step (kind, title, ok)
     'manuscript-test.mjs',  // offline manuscript check: dialogue, filter words, long sentences
+    'revision-test.mjs',    // Revision Desk audit: wiki links, bible usage, continuity issues
+    'docx-test.mjs',        // manuscript DOCX builder: OPC parts, presets, escaping
     'i18n-test.mjs',        // locale registry, UK spelling pass, fallbacks, placeholders
     'text-diff-test.mjs',   // word diff + bounded fallback for the Writing preview
     'revision-timeline-test.mjs', // manuscript timeline: snapshots + displaced edits, restore, scoping

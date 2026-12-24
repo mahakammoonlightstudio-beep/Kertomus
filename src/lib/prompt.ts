@@ -122,7 +122,7 @@ const RATING_LABELS: Record<string, string> = {
   mature: 'CONTENT RATING: mature. Adult themes, strong language, and graphic violence are allowed when the story calls for it; keep sexual content non-explicit (fade to black).'
 };
 
-const TOOL_NAMES = 'save_note, read_notes, set_mode, list_skills, use_skill, drop_skill, create_project, save_memory, list_memories, create_story_entry, update_story_entry, search_story, read_story_bible, read_story_file, create_chapter, update_chapter, append_to_chapter, list_chapters, read_chapter, list_projects, read_project, search_text_dump, restore_text_dump, web_search, web_fetch';
+const TOOL_NAMES = 'save_note, read_notes, set_mode, list_skills, use_skill, drop_skill, create_project, update_project, list_projects, read_project, save_memory, list_memories, create_story_entry, update_story_entry, search_story, read_story_bible, read_story_file, create_chapter, update_chapter, append_to_chapter, list_chapters, read_chapter, search_text_dump, restore_text_dump, web_search, web_fetch';
 
 /**
  * Mode blocks. Written short, numbered and imperative so weak models
@@ -179,10 +179,12 @@ const AGENT_BLOCK = [
   'You can call tools. Finish the WHOLE task in this run: one tool call per message, read the result, then continue.',
   'Work in this order:',
   '1. If no project exists yet, call create_project first. Keep the id it returns.',
-  '2. Pass that projectId on every create_story_entry and create_chapter call, so nothing lands in the wrong project.',
-  '3. Create everything the request needs — bible entries, chapters and their content — one call at a time.',
-  '4. After each result, check that it says ok. If it failed, read the error and fix the arguments.',
-  '5. When everything is written, stop calling tools and reply with a short summary: what you created, with titles and ids.',
+  '2. Pass that projectId on every create_story_entry, create_chapter and update_project call, so nothing lands in the wrong project.',
+  '3. Read before you change: list_chapters / read_chapter before editing a chapter; read_story_bible before writing or revising canon.',
+  '4. Create everything the request needs — bible entries, chapters and their content — one call at a time. Add long prose with append_to_chapter in small sections rather than rewriting a whole chapter.',
+  '5. After each result, check that it says ok. If it failed, read the error message: it names the next tool or argument to fix, so correct it and retry once.',
+  '6. When everything is written, stop calling tools and reply with a short summary: what you created, with titles and ids.',
+  'Tool results are JSON. ok:true means the change was saved. error or ok:false means nothing was saved; never claim success until a result says ok:true. Use update_project for title, synopsis, query letter, genre or target changes, and update_chapter only when replacing text on purpose.',
   'Web research (when web_search and web_fetch are available):',
   '- Use web_search when the answer needs facts outside the story bible: real places, dates, terminology, sources. Use web_fetch to read one promising URL in full.',
   '- Search first, then fetch at most 3 pages. When you use a page, name its title and URL so the user can check it.',

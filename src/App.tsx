@@ -18,6 +18,7 @@ const TextDumpView = lazy(() => import('./components/TextDumpView').then((m) => 
 const AboutView = lazy(() => import('./components/AboutView').then((m) => ({ default: m.AboutView })));
 const GuideView = lazy(() => import('./components/GuideView').then((m) => ({ default: m.GuideView })));
 const NotesView = lazy(() => import('./components/NotesView').then((m) => ({ default: m.NotesView })));
+const RevisionDeskView = lazy(() => import('./components/RevisionView').then((m) => ({ default: m.RevisionDeskView })));
 import { CommandPalette } from './components/CommandPalette';
 import { ShortcutsSheet } from './components/ShortcutsSheet';
 import { WhatsNewModal } from './components/WhatsNewModal';
@@ -291,6 +292,7 @@ function RouteFallback() {
     case 'write': body = <WritingView />; break;
     case 'story-agent': body = <StoryAgentView />; break;
     case 'chapters': body = <ChaptersView />; break;
+    case 'revision': body = <RevisionDeskView />; break;
     case 'flow': body = <FlowView />; break;
     case 'projects': body = <ProjectsView />; break;
     case 'stats': body = <StatsView />; break;

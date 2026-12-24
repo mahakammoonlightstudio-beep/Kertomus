@@ -64,7 +64,7 @@
 
   const setVersion = (tag) => {
     document.querySelectorAll('[data-version]').forEach((el) => {
-      el.textContent = String(tag || '1.3.6').replace(/^v/i, '');
+      el.textContent = String(tag || '1.3.7').replace(/^v/i, '');
     });
   };
 

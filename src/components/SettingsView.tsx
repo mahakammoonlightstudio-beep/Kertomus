@@ -62,7 +62,7 @@ export function SettingsView({ initialSection, initialMode }: { initialSection?:
   const returnLabels: Record<string, string> = {
     home: 'app.home', chat: 'advance.chat', agent: 'advance.agent',
     write: 'advance.write', 'story-agent': 'advance.agent', story: 'app.story',
-    chapters: 'app.chapters', flow: 'app.flow', projects: 'app.projects',
+    chapters: 'app.chapters', revision: 'revdesk.title', flow: 'app.flow', projects: 'app.projects',
     stats: 'app.stats', dump: 'dump.title', about: 'app.about', guide: 'guide.title'
   };
   const backLabel = t(returnLabels[settingsReturnRoute || ''] || 'app.home');
@@ -278,7 +278,7 @@ export function SettingsView({ initialSection, initialMode }: { initialSection?:
             >
               <Icon name="book" size={12} /> {t('settings.help')}
             </button>
-            {SECTION_DEFAULTS[section] && (
+            {SECTION_DEFAULTS[section] && section !== 'behavior' && (
               <button className="small ghost" id="set-section-reset" onClick={resetSection}>
                 <Icon name="refresh" size={12} /> {t('settings.reset')}
               </button>

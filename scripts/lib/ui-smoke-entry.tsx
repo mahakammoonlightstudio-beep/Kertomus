@@ -23,6 +23,7 @@ import { renderMarkdownSync, highlightCacheStats } from '../../src/markdown';
 import { GuideView } from '../../src/components/GuideView';
 import { NotesView } from '../../src/components/NotesView';
 import { ProjectsView } from '../../src/components/ProjectsView';
+import { RevisionDeskView } from '../../src/components/RevisionView';
 import { NewProjectModal } from '../../src/components/NewProjectModal';
 import { StoryImportModal } from '../../src/components/StoryImportModal';
 import { ShortcutsSheet } from '../../src/components/ShortcutsSheet';
@@ -66,6 +67,7 @@ export function smoke(): Record<string, string> {
   // Project studio: the empty project page and the full new-book dialog (cover
   // preview, genre, targets) render without a display.
   render('projects', <ProjectsView />);
+  render('revision', <RevisionDeskView />);
   render('newProject', <NewProjectModal open onClose={() => {}} />);
   render('storyImport', (
     <StoryImportModal

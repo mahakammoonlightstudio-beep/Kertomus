@@ -38,6 +38,10 @@ export interface Project {
   target_words?: number;
   /** Small data: URL for the cover image (the renderer downscales it first). */
   cover?: string;
+  /** Submission synopsis (v1.3.7); empty when not written yet. */
+  synopsis?: string;
+  /** Query letter for agents and publishers (v1.3.7). */
+  query_letter?: string;
   created_at?: number;
   updated_at?: number;
 }
@@ -395,6 +399,8 @@ export interface InkwellApi {
   exportFile(name: string, content: string, kind: 'txt' | 'md' | 'json'): Promise<{ ok: boolean; data?: string; error?: string }>;
   /** Save an assembled EPUB (byte array) via the native save dialog. */
   exportEpub(name: string, author: string, chapters: { title: string; content: string }[], lang?: string): Promise<{ ok: boolean; data?: string; error?: string }>;
+  /** Save an assembled DOCX manuscript via the native save dialog (v1.3.7). */
+  exportDocx(name: string, author: string, chapters: { title: string; content: string }[], preset?: 'submission' | 'beta' | 'ebook'): Promise<{ ok: boolean; data?: string; error?: string }>;
   /** Native open-file dialog → picked files' absolute paths (empty if cancelled). */
   pickFiles(): Promise<string[]>;
   /** Native image picker for a project cover → a small data: URL (or null). */

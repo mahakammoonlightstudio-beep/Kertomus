@@ -1,20 +1,20 @@
 <div align="center">
 
-<img src="docs/kertomus-banner.webp" alt="Kertomus — Your Story Studio" width="860" />
+<img src="docs/kertomus-banner.webp" alt="Kertomus — AI deleted your paragraph. Kertomus gives it back." width="860" />
 
 # Kertomus
 
-**Your story deserves a studio, not five browser tabs.**
+**AI deleted your paragraph. Kertomus gives it back.**
 
-A free, open-source, local-first AI writing studio for Windows, macOS and Linux.
-Kertomus is the **former OpenPlot AI, former Inkwell** — the same local studio,
-with a name that finally fits.
-
-Chat with any model, keep your canon in a structured story bible, outline in
-three acts, write chapters, and watch the book grow — in one desktop window.
+Kertomus is a free, open-source, local-first AI writing studio for Windows,
+macOS and Linux. Chat with any model, keep your canon in a structured story
+bible, outline in three acts, write chapters, and get back any paragraph an AI
+edit displaced. Kertomus is the **former OpenPlot AI, former Inkwell** — the
+same local studio, with a name that finally fits.
 
 [**Download**](https://github.com/mahakammoonlightstudio-beep/Kertomus/releases/latest) ·
 [Website](https://mahakammoonlightstudio-beep.github.io/Kertomus/) ·
+[Product Hunt](https://www.producthunt.com/products/kertomus?utm_source=other&utm_medium=social) ·
 [Handbook](docs/HANDBOOK.md) ·
 [Panduan (ID)](docs/HANDBOOK.id.md) ·
 [Changelog](CHANGELOG.md) ·
@@ -23,6 +23,7 @@ three acts, write chapters, and watch the book grow — in one desktop window.
 [![Release](https://img.shields.io/github/v/release/mahakammoonlightstudio-beep/Kertomus?style=flat-square)](https://github.com/mahakammoonlightstudio-beep/Kertomus/releases)
 [![CI](https://img.shields.io/github/actions/workflow/status/mahakammoonlightstudio-beep/Kertomus/ci.yml?branch=main&style=flat-square&label=CI)](https://github.com/mahakammoonlightstudio-beep/Kertomus/actions/workflows/ci.yml)
 [![License](https://img.shields.io/github/license/mahakammoonlightstudio-beep/Kertomus?style=flat-square)](LICENSE)
+[![Product Hunt](https://img.shields.io/badge/Product%20Hunt-Kertomus-ff6154?style=flat-square&logo=producthunt&logoColor=white)](https://www.producthunt.com/products/kertomus?utm_source=other&utm_medium=social)
 [![Downloads](https://img.shields.io/github/downloads/mahakammoonlightstudio-beep/Kertomus/total?style=flat-square&logo=github)](https://github.com/mahakammoonlightstudio-beep/Kertomus/releases)
 ![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-e3ae43?style=flat-square)
 ![Electron](https://img.shields.io/badge/Electron-33-47848F?logo=electron&logoColor=white&style=flat-square)
@@ -42,6 +43,14 @@ rephrase a paragraph — one click puts it in the chapter, now 268 words.
 Watch it on [YouTube](https://youtu.be/AeQfeNm-aYg), or use the 1080p file
 [`video/kertomus-demo.mp4`](video/kertomus-demo.mp4). The film runs at the top of
 the [website](https://mahakammoonlightstudio-beep.github.io/Kertomus/).
+
+## The paragraph comes back
+
+AI edits can overwrite a good sentence before you notice. In Kertomus, every AI
+rewrite and manual save first moves the displaced prose into **Text Dump** — a
+recovery bin beside your chapters. Preview it, copy it, or put it back in its old
+spot. Restore refuses to overwrite newer prose until you confirm, and the Agent
+can search the bin with `search_text_dump` when you ask for a cut line back.
 
 ## Start here
 
@@ -70,35 +79,36 @@ your actual story — and gives you the room to shape it.
 | **The model you already pay for** | OpenAI, Anthropic, OpenRouter, Groq, Ollama, LM Studio, or any OpenAI-compatible `/v1` endpoint. One provider card per service, any model per chat. |
 | **Local by default** | SQLite on your disk, keys in the OS credential vault, no account, no cloud sync, no telemetry. The renderer cannot even open a socket. |
 
-## New in 1.3.6
+## New in 1.3.7
 
-**The local-reasoning edition — thinking off now reaches Ollama, and local
-models get a prompt built for their budget.**
+**The Revision Desk and Submission Kit edition — audit the manuscript, send
+guided revision passes to Agent, and export a standard manuscript DOCX.**
 
-- **Thinking off actually turns thinking off.** Ollama, LM Studio, llama.cpp and
-  other OpenAI-compatible local servers receive `reasoning_effort: "none"`
-  when the composer says Off. Low/Medium/High/Max map to the matching effort,
-  Auto leaves the model default alone, and a server that rejects the field is
-  retried once without it.
-- **A lean Local AI prompt.** Settings → agent.md now has API AI and Local AI
-  lanes. Loopback/LAN providers use the Local AI file automatically; a remote
-  Ollama or tunnel can be marked **Local model host** and get the same lean
-  prompt and reasoning controls.
-- **Local at a glance.** Chat shows a **Local** badge with the active prompt lane
-  in its tooltip, provider cards name the lane they send, and the model picker
-  marks local providers in their group header.
-- **A notice when a server ignores Thinking off.** If a local server still
-  streams reasoning, the chat explains that it may predate reasoning control and
-  suggests an update or a non-reasoning model.
-- **agent.md API v3.** The cloud lane gains evidence-before-assertion, context
-  economy, canon tools, memory policy, research citations and the rating
-  contract. Only an exact shipped v1/v2 default is upgraded; custom text is left
-  byte-for-byte untouched.
-- **Schema 19 and a quieter narrow window.** Providers gain a `local` flag.
-  Below 980px, Settings moves its navigation above the content so provider names
-  and Base URLs stay readable.
+- **Revision Desk.** A new page audits the active book without calling a model:
+  broken `[[Entry]]` links, unused Story Bible entries, empty chapters, stale
+  entry links and per-chapter entry usage. Every finding opens the chapter or
+  the Story Bible directly.
+- **Guided revision passes.** Pick a chapter and run a Line edit, Continuity,
+  Pacing or Dialogue pass. Agent reads the chapter and canon first, returns
+  prioritized before/after findings, and leaves the manuscript untouched unless
+  you ask it to apply edits.
+- **Submission Kit.** Each project now stores a synopsis and query letter with
+  live word counts, plus a one-click **Export standard manuscript (DOCX)**: title
+  page, Times New Roman 12 pt, double spacing, 1-inch margins and chapter page
+  breaks. The same DOCX export joins the Projects export menu.
+- **Clearer Agent tools.** Every tool and parameter now explains when to call
+  it and what it returns. New `update_project` edits title, pitch, genre,
+  targets, synopsis and query letter; errors name the next tool or argument to
+  fix, and `read_project`/`read_chapter` return richer metadata.
+- **Chat Behavior actions.** Settings → Chat Behavior adds **Save changes**,
+  **Reset to defaults** and **Restore original template**, while changes keep
+  auto-saving as you edit.
+- **Schema 20 and studio polish.** Additive migration adds the two submission
+  columns and indexes for project, folder, Text Dump and version lookups. Range
+  sliders follow the accent colour, focus rings and scrollbars are consistent,
+  and the Story sidebar item finally highlights when active.
 
-[The complete release notes, including every fix and documentation change →](CHANGELOG.md#136--2026-12-08)
+[The complete release notes, including every fix and documentation change →](CHANGELOG.md#137--2026-12-17)
 
 ## What the studio does
 
@@ -166,16 +176,16 @@ hosted gateways that reject probe models work too.
 
 ## Install
 
-Prebuilt binaries for **v1.3.6** are attached to the
+Prebuilt binaries for **v1.3.7** are attached to the
 [GitHub releases](https://github.com/mahakammoonlightstudio-beep/Kertomus/releases).
 Each platform has a full installer/app and a portable folder build.
 
 | Platform | Full app | Folder |
 | --- | --- | --- |
-| Windows | `Kertomus-1.3.6-win-x64.exe` (NSIS installer) | `Kertomus-1.3.6-win-x64.zip` |
-| macOS | `Kertomus-1.3.6-mac-universal.dmg` (universal) | `Kertomus-1.3.6-mac-universal.zip` / `Kertomus-1.3.6-mac-arm64.zip` |
-| Linux (x64) | `Kertomus-1.3.6-linux-x86_64.AppImage` | `Kertomus-1.3.6-linux-x64.tar.gz` |
-| Linux (arm64) | `Kertomus-1.3.6-linux-arm64.AppImage` | `Kertomus-1.3.6-linux-arm64.tar.gz` |
+| Windows | `Kertomus-1.3.7-win-x64.exe` (NSIS installer) | `Kertomus-1.3.7-win-x64.zip` |
+| macOS | `Kertomus-1.3.7-mac-universal.dmg` (universal) | `Kertomus-1.3.7-mac-universal.zip` / `Kertomus-1.3.7-mac-arm64.zip` |
+| Linux (x64) | `Kertomus-1.3.7-linux-x86_64.AppImage` | `Kertomus-1.3.7-linux-x64.tar.gz` |
+| Linux (arm64) | `Kertomus-1.3.7-linux-arm64.AppImage` | `Kertomus-1.3.7-linux-arm64.tar.gz` |
 
 The macOS disk image and the main macOS zip are universal (Intel + Apple
 silicon); the `mac-arm64` zip is smaller and Apple-silicon only.
@@ -203,8 +213,8 @@ Each AppImage and tarball also has a detached `.asc` signature, so a single
 file can be checked without the manifest:
 
 ```bash
-gpg --verify Kertomus-1.3.6-linux-x86_64.AppImage.asc \
-  Kertomus-1.3.6-linux-x86_64.AppImage
+gpg --verify Kertomus-1.3.7-linux-x86_64.AppImage.asc \
+  Kertomus-1.3.7-linux-x86_64.AppImage
 ```
 
 Release key fingerprint:
@@ -332,10 +342,15 @@ focus, that is between you and the shelf. We will not be taking questions.
 
 [MIT](LICENSE) — Mahakam Moonlight Studio.
 
-## Support
+## Support Kertomus
 
-Development is funded through
-[PayPal](https://www.paypal.com/paypalme/mrfozan),
-[SociaBuzz](https://sociabuzz.com/mahakam_moonlight_studio/tribe) and
-[Saweria](https://saweria.co/MahakamMoonStudio). Starring the repo, filing a
-clear bug report and telling another writer about it help just as much.
+Kertomus is free, open source and has no subscription. If it gave your paragraph
+back, you can buy the studio some time:
+
+- [PayPal](https://www.paypal.com/paypalme/mrfozan)
+- [SociaBuzz](https://sociabuzz.com/mahakam_moonlight_studio/tribe)
+- [Saweria](https://saweria.co/MahakamMoonStudio)
+
+Starring the repo, filing a clear bug report, telling another writer, and
+[following Kertomus on Product Hunt](https://www.producthunt.com/products/kertomus?utm_source=other&utm_medium=social)
+help just as much.

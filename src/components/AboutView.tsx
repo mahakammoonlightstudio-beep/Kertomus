@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { AppInfo } from '../types';
 import { useT } from '../i18nReact';
-import { DONATE_LINKS, GITHUB_URL, YOUTUBE_URL, LINKEDIN_URL, TWITTER_URL, STUDIO_NAME } from '../store';
+import { DONATE_LINKS, GITHUB_URL, YOUTUBE_URL, LINKEDIN_URL, TWITTER_URL, PRODUCT_HUNT_URL, STUDIO_NAME } from '../store';
 import { Icon, LogoMark } from './Icons';
 
 function FeatureRow({ icon, title, desc }: { icon: Parameters<typeof Icon>[0]['name']; title: string; desc: string }) {
@@ -36,7 +36,8 @@ export function AboutView() {
     { icon: 'github', label: 'GitHub', handle: 'mahakammoonlightstudio-beep', url: GITHUB_URL },
     { icon: 'youtube', label: 'YouTube', handle: '@MahakamMoonlightStudio', url: YOUTUBE_URL },
     { icon: 'linkedin', label: 'LinkedIn', handle: 'Muhammad Fauzan Raffa Al-Habsy', url: LINKEDIN_URL },
-    { icon: 'twitter', label: 'X / Twitter', handle: '@MahakamMoocb', url: TWITTER_URL }
+    { icon: 'twitter', label: 'X / Twitter', handle: '@MahakamMoocb', url: TWITTER_URL },
+    { icon: 'sparkle', label: 'Product Hunt', handle: 'Kertomus on Product Hunt', url: PRODUCT_HUNT_URL }
   ];
 
   return (
@@ -50,15 +51,16 @@ export function AboutView() {
           <div>
             <h1 style={{ margin: 0 }}>Kertomus</h1>
             <div className="subtitle" style={{ margin: '4px 0 0' }}>{t('about.tagline')}</div>
+            <p className="about-hook">{t('about.hook')}</p>
           </div>
-          <span className="version-pill">v{info?.version || '1.3.6'}</span>
+          <span className="version-pill">v{info?.version || '1.3.7'}</span>
         </div>
 
         <div className="card about-meta">
           <div className="meta-grid">
             <div className="meta-item">
               <span className="k"><Icon name="tag" size={13} /> {t('about.version')}</span>
-              <code>{info?.version || '1.3.6'}</code>
+              <code>{info?.version || '1.3.7'}</code>
             </div>
             <div className="meta-item">
               <span className="k"><Icon name="cpu" size={13} /> {t('about.platform')}</span>
@@ -126,7 +128,7 @@ export function AboutView() {
         <div className="card about-support">
           <div>
             <h3 style={{ margin: '0 0 4px' }}>{t('about.supportTitle')}</h3>
-            <p style={{ margin: 0, color: 'var(--text-faint)' }}>{t('about.thanks')}</p>
+            <p>{t('about.thanks')}</p>
           </div>
           <div className="row" style={{ gap: 8 }}>
             {DONATE_LINKS.map((d, i) => (

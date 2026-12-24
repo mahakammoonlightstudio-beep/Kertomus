@@ -164,6 +164,7 @@ export const SECTION_DEFAULTS: Partial<Record<SettingsSection, Record<string, un
     thinkingBudget: 4096,
     thinkingDisplay: 'auto',
     thinkingUi: 'auto',
+    memoryEnabled: true,
     sendOnEnter: true,
     showTokenChips: true,
     authorName: '',

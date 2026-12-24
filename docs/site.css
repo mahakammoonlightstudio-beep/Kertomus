@@ -1049,6 +1049,43 @@ h1, h2, h3 {
   font-size: 11px;
 }
 
+/* ---------- support band ---------- */
+
+.support-band { padding-top: 20px; }
+.support-band-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 24px 40px;
+  padding: clamp(26px, 4vw, 44px);
+  border: 1px solid rgba(227, 174, 67, 0.34);
+  border-radius: 4px;
+  background:
+    radial-gradient(90% 150% at 0% 0%, rgba(227, 174, 67, 0.12), transparent 62%),
+    rgba(28, 23, 17, 0.72);
+}
+.support-copy { flex: 1 1 380px; min-width: 0; }
+.support-copy .eyebrow { margin-bottom: 10px; }
+.support-copy h2 {
+  margin: 0 0 12px;
+  font-size: clamp(30px, 3.4vw, 42px);
+  line-height: 1.04;
+}
+.support-copy h2 em { color: var(--gold-2); font-style: italic; }
+.support-copy p:last-child {
+  max-width: 52ch;
+  margin: 0;
+  color: var(--paper-2);
+  font-size: 14px;
+  line-height: 1.65;
+}
+.support-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+@media (max-width: 640px) {
+  .support-actions { width: 100%; }
+  .support-actions .btn { flex: 1 1 auto; }
+}
+
 /* ---------- footer ---------- */
 
 .footer {

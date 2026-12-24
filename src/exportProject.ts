@@ -137,7 +137,7 @@ export function buildProjectTxt(project: Project, chapters: Chapter[]): { name: 
 
 // ---------- unified export entry ----------
 
-export type ExportFormat = 'md' | 'txt' | 'epub';
+export type ExportFormat = 'md' | 'txt' | 'epub' | 'docx';
 
 /**
  * One funnel for every export path: builds the payload for `fmt` and hands it
@@ -156,6 +156,17 @@ export async function exportProjectAs(
     const txt = buildProjectTxt(project, chapters);
     res = await window.inkwell.exportFile(`${project.name}.txt`, txt.text, 'txt');
     return { ok: res.ok, cancelled: res.error === 'cancelled', chapters: txt.chapters, words: txt.words, entries: 0, beats: 0 };
+  }
+  if (fmt === 'docx') {
+    const projChapters = chapters.filter((c) => c.project_id === project.id).sort((a, b) => a.position - b.position);
+    const words = projChapters.reduce((a, c) => a + (c.content.trim().match(/\S+/g) || []).length, 0);
+    const docxChapters = projChapters.map((c, i) => ({
+      title: c.title || `Chapter ${i + 1}`,
+      content: c.content || ''
+    }));
+    const author = useSettings.getState().authorName?.trim() || 'Unknown Author';
+    res = await window.inkwell.exportDocx(`${project.name}.docx`, author, docxChapters, 'submission');
+    return { ok: res.ok, cancelled: res.error === 'cancelled', chapters: docxChapters.length, words, entries: 0, beats: 0 };
   }
   if (fmt === 'epub') {
     // Story bible + project context ride along as an appendix on the last

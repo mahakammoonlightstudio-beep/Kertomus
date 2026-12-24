@@ -241,6 +241,7 @@ export function ProjectsView() {
                           <div className="export-menu">
                             <button onClick={() => { void doExport('md'); }}><Icon name="file" size={13} /> {t('projects.exportMd')}<span>{t('projects.exportMdDesc')}</span></button>
                             <button onClick={() => { void doExport('txt'); }}><Icon name="file" size={13} /> {t('projects.exportTxt')}<span>{t('projects.exportTxtDesc')}</span></button>
+                            <button onClick={() => { void doExport('docx'); }}><Icon name="file" size={13} /> {t('projects.exportDocx')}<span>{t('projects.exportDocxDesc')}</span></button>
                             <button onClick={() => { void doExport('epub'); }}><Icon name="book" size={13} /> {t('projects.exportEpub')}<span>{t('projects.exportEpubDesc')}</span></button>
                           </div>
                         )}

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { STUDIO_NAME } from '../../store';
+import { PRODUCT_HUNT_URL, STUDIO_NAME } from '../../store';
 import { useT } from '../../i18nReact';
 import { Icon } from '../Icons';
 import type { AppInfo } from '../../types';
@@ -62,10 +62,16 @@ export function AboutSection() {
       <div className="card">
         <h3 style={{ marginTop: 0 }}>{STUDIO_NAME}</h3>
         <div className="hint">{t('about.localFirst')}</div>
+        <p className="about-hook">{t('about.hook')}</p>
         <div className="about-made">
           <span>{t('about.made')}</span>
           <span>·</span>
           <span>MIT</span>
+        </div>
+        <div className="about-actions" style={{ marginTop: 12 }}>
+          <button className="small" onClick={() => window.inkwell.openExternal(PRODUCT_HUNT_URL)}>
+            <Icon name="sparkle" size={13} /> Product Hunt ↗
+          </button>
         </div>
       </div>
     </div>

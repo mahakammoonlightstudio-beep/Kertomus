@@ -210,6 +210,31 @@ check('entries and chapters created with the new id land in that project',
   madeRow?.project_id === madeProj.id && madeChapters.length === 1 && madeChapters[0].title === 'Opening',
   JSON.stringify({ project: madeRow?.project_id, chapters: madeChapters.length }));
 
+// ---------- 4f. v1.3.7: richer schemas, update_project, actionable errors ----------
+const allDefs = toolDefsForApi({ scope: 'agent', web: true });
+const undocumented = allDefs
+  .filter((t) => !t.description || Object.values(t.input_schema.properties || {}).some((p) => !p.description))
+  .map((t) => t.name);
+check('every advertised tool and parameter has a description', undocumented.length === 0, undocumented.join(','));
+check('update_project is advertised with submission fields',
+  allDefs.some((t) => t.name === 'update_project'
+    && !!t.input_schema.properties?.synopsis && !!t.input_schema.properties?.queryLetter));
+const upd = parse(executeTool({ name: 'update_project', input: { projectId: madeProj.id, synopsis: 'A storm pitch.', queryLetter: 'Dear agent,', targetWords: 80000 } }));
+const updRow = dbCall('listProjects', {}).find((p) => p.id === madeProj.id);
+check('update_project persists synopsis, query letter and targets',
+  upd.ok === true && updRow?.synopsis === 'A storm pitch.' && updRow?.query_letter === 'Dear agent,' && Number(updRow?.target_words) === 80000,
+  JSON.stringify(upd));
+const updRead = parse(executeTool({ name: 'read_project', input: { projectId: madeProj.id } }));
+check('read_project exposes submission fields and word count',
+  updRead.synopsis === 'A storm pitch.' && updRead.query_letter === 'Dear agent,' && updRead.targetWords === 80000 && updRead.wordCount === 2,
+  JSON.stringify({ synopsis: updRead.synopsis, wordCount: updRead.wordCount }));
+const updEmpty = parse(executeTool({ name: 'update_project', input: { projectId: madeProj.id } }));
+check('update_project with no fields explains what to pass', /at least one field/i.test(updEmpty.error || ''), JSON.stringify(updEmpty));
+const updBad = parse(executeTool({ name: 'update_project', input: { projectId: 'missing-id', name: 'X' } }));
+check('update_project missing id points at list_projects', /list_projects/.test(updBad.error || ''), JSON.stringify(updBad));
+const chMissing = parse(executeTool({ name: 'read_chapter', input: { id: 'nope' } }));
+check('chapter lookup failure tells the model to call list_chapters', /list_chapters/.test(chMissing.error || ''), JSON.stringify(chMissing));
+
 // ---------- 5. truly empty workspace → friendly error, not a crash ----------
 for (const p of dbCall('listProjects', {})) dbCall('deleteProject', { id: p.id });
 const noProj = parse(executeTool({ name: 'create_chapter', input: { title: 'Orphan' } }));
