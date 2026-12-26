@@ -20,7 +20,7 @@ sebutkan "link in the channel header" dan pasang link di deskripsi video terbaru
 >
 > No account, no cloud, no telemetry. MIT licensed.
 >
-> Free download: https://mahakammoonlightstudio-beep.github.io/Kertomus/
+> Free download: https://mahakam-moonlight-studio.github.io/Kertomus/
 > Product Hunt: https://www.producthunt.com/products/kertomus
 
 ---
@@ -39,7 +39,7 @@ sebutkan "link in the channel header" dan pasang link di deskripsi video terbaru
 >
 > Tanpa akun, tanpa cloud, tanpa telemetri. Lisensi MIT.
 >
-> Unduh gratis: https://mahakammoonlightstudio-beep.github.io/Kertomus/id/
+> Unduh gratis: https://mahakam-moonlight-studio.github.io/Kertomus/id/
 > Product Hunt: https://www.producthunt.com/products/kertomus
 
 ---
@@ -48,8 +48,8 @@ sebutkan "link in the channel header" dan pasang link di deskripsi video terbaru
 
 EN:
 
-> AI deleted your paragraph. Kertomus gives it back. Free, open-source, local-first writing studio: Text Dump restores displaced prose, Story Bible, chapters, Revision Desk, DOCX export. https://mahakammoonlightstudio-beep.github.io/Kertomus/
+> AI deleted your paragraph. Kertomus gives it back. Free, open-source, local-first writing studio: Text Dump restores displaced prose, Story Bible, chapters, Revision Desk, DOCX export. https://mahakam-moonlight-studio.github.io/Kertomus/
 
 ID:
 
-> AI menghapus paragrafmu. Kertomus mengembalikannya. Studio menulis gratis, open source, local-first: Text Dump memulihkan prosa, Story Bible, bab, Revision Desk, ekspor DOCX. https://mahakammoonlightstudio-beep.github.io/Kertomus/id/
+> AI menghapus paragrafmu. Kertomus mengembalikannya. Studio menulis gratis, open source, local-first: Text Dump memulihkan prosa, Story Bible, bab, Revision Desk, ekspor DOCX. https://mahakam-moonlight-studio.github.io/Kertomus/id/

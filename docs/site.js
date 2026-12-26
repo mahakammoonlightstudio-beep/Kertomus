@@ -1,6 +1,6 @@
 /* Kertomus site — small, dependency-free enhancements. */
 (() => {
-  const REPO = 'mahakammoonlightstudio-beep/Kertomus';
+  const REPO = 'Mahakam-Moonlight-Studio/Kertomus';
   const RELEASES = `https://github.com/${REPO}/releases`;
   const LATEST = `${RELEASES}/latest`;
   const API = `https://api.github.com/repos/${REPO}/releases/latest`;

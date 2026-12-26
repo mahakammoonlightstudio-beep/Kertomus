@@ -22,7 +22,7 @@ export const DONATE_LINKS: { id: string; name: string; url: string }[] = [
   { id: 'saweria', name: 'Saweria', url: SAWERIA_URL },
   { id: 'paypal', name: 'PayPal', url: PAYPAL_URL }
 ];
-export const GITHUB_URL = 'https://github.com/mahakammoonlightstudio-beep';
+export const GITHUB_URL = 'https://github.com/Mahakam-Moonlight-Studio';
 export const YOUTUBE_URL = 'https://www.youtube.com/@MahakamMoonlightStudio';
 export const LINKEDIN_URL = 'https://www.linkedin.com/in/muhammad-fauzan-raffa-al-habsy-369628411/';
 export const TWITTER_URL = 'https://x.com/MahakamMoocb';

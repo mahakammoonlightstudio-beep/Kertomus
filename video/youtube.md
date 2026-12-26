@@ -51,8 +51,8 @@ Novelists, indie authors, fanfic writers and worldbuilders who use AI but are
 tired of pasting canon into a chat box. Also for writers who want a private,
 offline-friendly setup with a local model.
 
-Try it: https://mahakammoonlightstudio-beep.github.io/Kertomus/
-Source: https://github.com/mahakammoonlightstudio-beep/Kertomus
+Try it: https://mahakam-moonlight-studio.github.io/Kertomus/
+Source: https://github.com/Mahakam-Moonlight-Studio/Kertomus
 Maker: Mahakam Moonlight Studio
 
 #AIWriting #NovelWriting #StoryBible #WritingCommunity #OpenSource #LocalAI

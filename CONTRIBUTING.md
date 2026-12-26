@@ -19,7 +19,7 @@ a file.
 
 ## Set up
 
-Requirements: **Node.js 18+**, npm, and a desktop session (Electron needs a
+Requirements: **Node.js 20.11+**, npm, and a desktop session (Electron needs a
 display; the headless tests do not).
 
 ```bash

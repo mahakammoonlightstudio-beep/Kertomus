@@ -9,10 +9,10 @@ Semua post memakai satu hook yang sama di kalimat pertama:
 Rilis yang dipromosikan: **v1.3.7 — Revision Desk & Submission Kit**.
 Link utama:
 
-- Landing page EN: https://mahakammoonlightstudio-beep.github.io/Kertomus/
-- Landing page ID: https://mahakammoonlightstudio-beep.github.io/Kertomus/id/
+- Landing page EN: https://mahakam-moonlight-studio.github.io/Kertomus/
+- Landing page ID: https://mahakam-moonlight-studio.github.io/Kertomus/id/
 - Product Hunt: https://www.producthunt.com/products/kertomus?utm_source=other&utm_medium=social
-- GitHub: https://github.com/mahakammoonlightstudio-beep/Kertomus
+- GitHub: https://github.com/Mahakam-Moonlight-Studio/Kertomus
 
 ## Isi folder
 
@@ -29,8 +29,8 @@ Link utama:
 
 ## Checklist sebelum posting
 
-- [ ] Link yang dipakai post adalah landing page — https://mahakammoonlightstudio-beep.github.io/Kertomus/ — yang otomatis mendeteksi OS dan menyerahkan installer terbaru.
-- [ ] Untuk post berbahasa Indonesia, pakai link https://mahakammoonlightstudio-beep.github.io/Kertomus/id/ agar preview kartunya juga berbahasa Indonesia. Jika tagline/branding berubah: edit `docs/og-card.html` / `docs/og-card-id.html`, jalankan `node scripts/make-og-image.mjs [kartu] [output]`, commit PNG-nya.
+- [ ] Link yang dipakai post adalah landing page — https://mahakam-moonlight-studio.github.io/Kertomus/ — yang otomatis mendeteksi OS dan menyerahkan installer terbaru.
+- [ ] Untuk post berbahasa Indonesia, pakai link https://mahakam-moonlight-studio.github.io/Kertomus/id/ agar preview kartunya juga berbahasa Indonesia. Jika tagline/branding berubah: edit `docs/og-card.html` / `docs/og-card-id.html`, jalankan `node scripts/make-og-image.mjs [kartu] [output]`, commit PNG-nya.
 - [ ] Jangan kirim EN dan ID untuk platform yang sama di hari yang sama — pisahkan 2–3 hari agar tidak spam audiens yang sama.
 - [ ] Jangan minta upvote. Sebut Product Hunt sebagai tempat menemukan Kertomus, bukan sebagai tugas.
 

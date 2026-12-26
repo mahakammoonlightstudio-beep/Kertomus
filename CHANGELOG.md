@@ -395,16 +395,16 @@ Initial public release. A local-first AI chat and story-writing studio for Windo
 - Markdown rendering during streaming is throttled to animation frames.
 - Database persistence debounced to 1200 ms; DevTools no longer open automatically in development (opt-in with `OPENPLOT_DEVTOOLS=1`).
 
-[1.3.7]: https://github.com/mahakammoonlightstudio-beep/Kertomus/compare/v1.3.6...v1.3.7
-[1.3.6]: https://github.com/mahakammoonlightstudio-beep/Kertomus/compare/v1.3.5...v1.3.6
-[1.3.5]: https://github.com/mahakammoonlightstudio-beep/Kertomus/compare/v1.3.1...v1.3.5
-[1.3.1]: https://github.com/mahakammoonlightstudio-beep/Kertomus/compare/v1.3.0...v1.3.1
-[1.3.0]: https://github.com/mahakammoonlightstudio-beep/Kertomus/compare/v1.2.5...v1.3.0
-[1.2.5]: https://github.com/mahakammoonlightstudio-beep/Kertomus/compare/v1.2.3...v1.2.5
-[1.2.3]: https://github.com/mahakammoonlightstudio-beep/Kertomus/compare/v1.2.1...v1.2.3
-[1.2.1]: https://github.com/mahakammoonlightstudio-beep/Kertomus/compare/v1.2.0...v1.2.1
-[1.2.0]: https://github.com/mahakammoonlightstudio-beep/Kertomus/compare/v1.1.1...v1.2.0
-[1.1.1]: https://github.com/mahakammoonlightstudio-beep/Kertomus/compare/v1.1.0...v1.1.1
-[1.0.2]: https://github.com/mahakammoonlightstudio-beep/Kertomus/compare/v1.0.1...v1.0.2
-[1.0.1]: https://github.com/mahakammoonlightstudio-beep/Kertomus/compare/v1.0.0...v1.0.1
-[1.0.0]: https://github.com/mahakammoonlightstudio-beep/Kertomus/releases/tag/v1.0.0
+[1.3.7]: https://github.com/Mahakam-Moonlight-Studio/Kertomus/compare/v1.3.6...v1.3.7
+[1.3.6]: https://github.com/Mahakam-Moonlight-Studio/Kertomus/compare/v1.3.5...v1.3.6
+[1.3.5]: https://github.com/Mahakam-Moonlight-Studio/Kertomus/compare/v1.3.1...v1.3.5
+[1.3.1]: https://github.com/Mahakam-Moonlight-Studio/Kertomus/compare/v1.3.0...v1.3.1
+[1.3.0]: https://github.com/Mahakam-Moonlight-Studio/Kertomus/compare/v1.2.5...v1.3.0
+[1.2.5]: https://github.com/Mahakam-Moonlight-Studio/Kertomus/compare/v1.2.3...v1.2.5
+[1.2.3]: https://github.com/Mahakam-Moonlight-Studio/Kertomus/compare/v1.2.1...v1.2.3
+[1.2.1]: https://github.com/Mahakam-Moonlight-Studio/Kertomus/compare/v1.2.0...v1.2.1
+[1.2.0]: https://github.com/Mahakam-Moonlight-Studio/Kertomus/compare/v1.1.1...v1.2.0
+[1.1.1]: https://github.com/Mahakam-Moonlight-Studio/Kertomus/compare/v1.1.0...v1.1.1
+[1.0.2]: https://github.com/Mahakam-Moonlight-Studio/Kertomus/compare/v1.0.1...v1.0.2
+[1.0.1]: https://github.com/Mahakam-Moonlight-Studio/Kertomus/compare/v1.0.0...v1.0.1
+[1.0.0]: https://github.com/Mahakam-Moonlight-Studio/Kertomus/releases/tag/v1.0.0

@@ -34,7 +34,7 @@ Hook yang dipakai di semua post: **AI deleted your paragraph. Kertomus gives it 
 >
 > Everything is stored in a local SQLite database — no account, no cloud, no telemetry. MIT licensed.
 >
-> Free download: https://mahakammoonlightstudio-beep.github.io/Kertomus/
+> Free download: https://mahakam-moonlight-studio.github.io/Kertomus/
 > Product Hunt: https://www.producthunt.com/products/kertomus
 >
 > Brutal feedback welcome, especially on the writing tools.
@@ -59,7 +59,7 @@ Hook yang dipakai di semua post: **AI deleted your paragraph. Kertomus gives it 
 > - Storage is SQLite via sql.js in the OS user-data dir; API keys go through DPAPI/Keychain/libsecret when available.
 > - No account, no cloud sync, no telemetry. The renderer cannot open a socket.
 >
-> Source: https://github.com/mahakammoonlightstudio-beep/Kertomus — free binaries (Windows/macOS/Linux): https://mahakammoonlightstudio-beep.github.io/Kertomus/
+> Source: https://github.com/Mahakam-Moonlight-Studio/Kertomus — free binaries (Windows/macOS/Linux): https://mahakam-moonlight-studio.github.io/Kertomus/
 >
 > Questions about the architecture welcome.
 
@@ -104,7 +104,7 @@ Hook yang dipakai di semua post: **AI deleted your paragraph. Kertomus gives it 
 >
 > Semua data di database SQLite lokal — tanpa akun, tanpa cloud, tanpa telemetri. Lisensi MIT.
 >
-> Unduh gratis: https://mahakammoonlightstudio-beep.github.io/Kertomus/id/
+> Unduh gratis: https://mahakam-moonlight-studio.github.io/Kertomus/id/
 > Product Hunt: https://www.producthunt.com/products/kertomus
 >
 > Feedback kasar sangat ditunggu, apalagi soal alat menulisnya.

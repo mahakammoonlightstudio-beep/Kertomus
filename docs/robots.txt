@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://mahakammoonlightstudio-beep.github.io/Kertomus/sitemap.xml
+Sitemap: https://mahakam-moonlight-studio.github.io/Kertomus/sitemap.xml

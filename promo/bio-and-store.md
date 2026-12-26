@@ -72,9 +72,9 @@ Bawa model sendiri — OpenAI, Anthropic, OpenRouter, Groq, Ollama, LM Studio, a
 
 ## Link
 
-- Website: https://mahakammoonlightstudio-beep.github.io/Kertomus/
+- Website: https://mahakam-moonlight-studio.github.io/Kertomus/
 - Product Hunt: https://www.producthunt.com/products/kertomus?utm_source=other&utm_medium=social
-- GitHub: https://github.com/mahakammoonlightstudio-beep/Kertomus
+- GitHub: https://github.com/Mahakam-Moonlight-Studio/Kertomus
 - Dukung: https://sociabuzz.com/mahakam_moonlight_studio/tribe ·
   https://saweria.co/MahakamMoonStudio ·
   https://www.paypal.com/paypalme/mrfozan

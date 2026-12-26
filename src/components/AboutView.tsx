@@ -33,7 +33,7 @@ export function AboutView() {
   }
 
   const socials: Array<{ icon: Parameters<typeof Icon>[0]['name']; label: string; handle: string; url: string }> = [
-    { icon: 'github', label: 'GitHub', handle: 'mahakammoonlightstudio-beep', url: GITHUB_URL },
+    { icon: 'github', label: 'GitHub', handle: 'Mahakam-Moonlight-Studio', url: GITHUB_URL },
     { icon: 'youtube', label: 'YouTube', handle: '@MahakamMoonlightStudio', url: YOUTUBE_URL },
     { icon: 'linkedin', label: 'LinkedIn', handle: 'Muhammad Fauzan Raffa Al-Habsy', url: LINKEDIN_URL },
     { icon: 'twitter', label: 'X / Twitter', handle: '@MahakamMoocb', url: TWITTER_URL },

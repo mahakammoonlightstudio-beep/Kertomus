@@ -85,8 +85,8 @@ LM Studio, or any OpenAI-compatible endpoint.
      click, and the chapter grows to 268 words. One project, one window.
 0:27 Free and open source. No account. No telemetry.
 
-Source: https://github.com/mahakammoonlightstudio-beep/Kertomus
-Try it: https://mahakammoonlightstudio-beep.github.io/Kertomus/
+Source: https://github.com/Mahakam-Moonlight-Studio/Kertomus
+Try it: https://mahakam-moonlight-studio.github.io/Kertomus/
 ```
 
 Tags: `local-first`, `AI writing`, `story bible`, `writing app`, `Electron`,

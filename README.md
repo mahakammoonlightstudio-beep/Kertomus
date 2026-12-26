@@ -12,19 +12,19 @@ bible, outline in three acts, write chapters, and get back any paragraph an AI
 edit displaced. Kertomus is the **former OpenPlot AI, former Inkwell** — the
 same local studio, with a name that finally fits.
 
-[**Download**](https://github.com/mahakammoonlightstudio-beep/Kertomus/releases/latest) ·
-[Website](https://mahakammoonlightstudio-beep.github.io/Kertomus/) ·
+[**Download**](https://github.com/Mahakam-Moonlight-Studio/Kertomus/releases/latest) ·
+[Website](https://mahakam-moonlight-studio.github.io/Kertomus/) ·
 [Product Hunt](https://www.producthunt.com/products/kertomus?utm_source=other&utm_medium=social) ·
 [Handbook](docs/HANDBOOK.md) ·
 [Panduan (ID)](docs/HANDBOOK.id.md) ·
 [Changelog](CHANGELOG.md) ·
 [Security](SECURITY.md)
 
-[![Release](https://img.shields.io/github/v/release/mahakammoonlightstudio-beep/Kertomus?style=flat-square)](https://github.com/mahakammoonlightstudio-beep/Kertomus/releases)
-[![CI](https://img.shields.io/github/actions/workflow/status/mahakammoonlightstudio-beep/Kertomus/ci.yml?branch=main&style=flat-square&label=CI)](https://github.com/mahakammoonlightstudio-beep/Kertomus/actions/workflows/ci.yml)
-[![License](https://img.shields.io/github/license/mahakammoonlightstudio-beep/Kertomus?style=flat-square)](LICENSE)
+[![Release](https://img.shields.io/github/v/release/Mahakam-Moonlight-Studio/Kertomus?style=flat-square)](https://github.com/Mahakam-Moonlight-Studio/Kertomus/releases)
+[![CI](https://img.shields.io/github/actions/workflow/status/Mahakam-Moonlight-Studio/Kertomus/ci.yml?branch=main&style=flat-square&label=CI)](https://github.com/Mahakam-Moonlight-Studio/Kertomus/actions/workflows/ci.yml)
+[![License](https://img.shields.io/github/license/Mahakam-Moonlight-Studio/Kertomus?style=flat-square)](LICENSE)
 [![Product Hunt](https://img.shields.io/badge/Product%20Hunt-Kertomus-ff6154?style=flat-square&logo=producthunt&logoColor=white)](https://www.producthunt.com/products/kertomus?utm_source=other&utm_medium=social)
-[![Downloads](https://img.shields.io/github/downloads/mahakammoonlightstudio-beep/Kertomus/total?style=flat-square&logo=github)](https://github.com/mahakammoonlightstudio-beep/Kertomus/releases)
+[![Downloads](https://img.shields.io/github/downloads/Mahakam-Moonlight-Studio/Kertomus/total?style=flat-square&logo=github)](https://github.com/Mahakam-Moonlight-Studio/Kertomus/releases)
 ![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-e3ae43?style=flat-square)
 ![Electron](https://img.shields.io/badge/Electron-33-47848F?logo=electron&logoColor=white&style=flat-square)
 ![Local-first](https://img.shields.io/badge/local--first-no%20telemetry-2ea043?style=flat-square)
@@ -42,7 +42,7 @@ same local studio, with a name that finally fits.
 rephrase a paragraph — one click puts it in the chapter, now 268 words.
 Watch it on [YouTube](https://youtu.be/AeQfeNm-aYg), or use the 1080p file
 [`video/kertomus-demo.mp4`](video/kertomus-demo.mp4). The film runs at the top of
-the [website](https://mahakammoonlightstudio-beep.github.io/Kertomus/).
+the [website](https://mahakam-moonlight-studio.github.io/Kertomus/).
 
 ## The paragraph comes back
 
@@ -177,7 +177,7 @@ hosted gateways that reject probe models work too.
 ## Install
 
 Prebuilt binaries for **v1.3.7** are attached to the
-[GitHub releases](https://github.com/mahakammoonlightstudio-beep/Kertomus/releases).
+[GitHub releases](https://github.com/Mahakam-Moonlight-Studio/Kertomus/releases).
 Each platform has a full installer/app and a portable folder build.
 
 | Platform | Full app | Folder |
@@ -200,7 +200,7 @@ Linux release artifacts are signed by the release workflow. Import the project
 key once, then verify both the manifest and the artifact:
 
 ```bash
-curl -LO https://raw.githubusercontent.com/mahakammoonlightstudio-beep/Kertomus/main/docs/keys/kertomus-release.asc
+curl -LO https://raw.githubusercontent.com/Mahakam-Moonlight-Studio/Kertomus/main/docs/keys/kertomus-release.asc
 gpg --import kertomus-release.asc
 gpg --fingerprint "Kertomus Releases"   # fingerprint below
 
@@ -232,7 +232,7 @@ fail the release.
 
 ## Build from source
 
-Requirements: **Node.js 18+** and npm.
+Requirements: **Node.js 20.11+** and npm.
 
 ```bash
 npm install          # install dependencies
@@ -249,7 +249,7 @@ npm run dist:mac     # macOS dmg + zip
 ```
 
 The release workflow also cross-builds Linux **arm64** AppImage and tarball
-(`Kertomus-<version>-arm64.*`); `npm run dist:linux` locally stays x64.
+(`Kertomus-<version>-linux-arm64.*`); `npm run dist:linux` locally stays x64.
 
 macOS builds are signed with the hardened runtime and notarized automatically
 when the repository has `MAC_CERT_P12`, `MAC_CERT_PASSWORD`, `APPLE_ID`,

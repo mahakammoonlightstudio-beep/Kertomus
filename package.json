@@ -6,13 +6,13 @@
   "main": "dist-electron/main.js",
   "author": "Mahakam Moonlight Studio",
   "license": "MIT",
-  "homepage": "https://github.com/mahakammoonlightstudio-beep/Kertomus#readme",
+  "homepage": "https://github.com/Mahakam-Moonlight-Studio/Kertomus#readme",
   "repository": {
     "type": "git",
-    "url": "https://github.com/mahakammoonlightstudio-beep/Kertomus.git"
+    "url": "https://github.com/Mahakam-Moonlight-Studio/Kertomus.git"
   },
   "bugs": {
-    "url": "https://github.com/mahakammoonlightstudio-beep/Kertomus/issues"
+    "url": "https://github.com/Mahakam-Moonlight-Studio/Kertomus/issues"
   },
   "scripts": {
     "dev": "concurrently -k \"vite\" \"wait-on tcp:5173 && cross-env INKWELL_DEV=1 electron .\"",

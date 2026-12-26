@@ -27,7 +27,7 @@ baik; versi teks lengkap dengan link tetap disiapkan.
 >
 > If you write fiction, worldbuilding or campaigns, I'd genuinely like to hear what's missing. What would make this useful for you?
 >
-> Free download (auto-detects your OS): https://mahakammoonlightstudio-beep.github.io/Kertomus/
+> Free download (auto-detects your OS): https://mahakam-moonlight-studio.github.io/Kertomus/
 > Product Hunt: https://www.producthunt.com/products/kertomus
 >
 > #OpenSource #IndieDev #Writing #AI #SoftwareEngineering
@@ -38,7 +38,7 @@ dan Chapters sebagai tambahan.
 **Varian dengan link di komentar:** ganti baris terakhir menjadi
 "Free download — link in the first comment." lalu komentar di post sendiri:
 "AI deleted your paragraph. Kertomus gives it back. Free, Windows/macOS/Linux:
-https://mahakammoonlightstudio-beep.github.io/Kertomus/"
+https://mahakam-moonlight-studio.github.io/Kertomus/"
 
 ---
 
@@ -71,7 +71,7 @@ https://mahakammoonlightstudio-beep.github.io/Kertomus/"
 > LM Studio, atau endpoint kompatibel apa pun. Lisensi MIT.
 >
 > Kalau kamu menulis fiksi, worldbuilding, atau campaign, saya ingin dengar apa
-> yang masih kurang. Unduh gratis: https://mahakammoonlightstudio-beep.github.io/Kertomus/id/
+> yang masih kurang. Unduh gratis: https://mahakam-moonlight-studio.github.io/Kertomus/id/
 > Product Hunt: https://www.producthunt.com/products/kertomus
 >
 > #OpenSource #IndieDev #Menulis #AI #Productivity

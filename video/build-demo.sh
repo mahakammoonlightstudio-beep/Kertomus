@@ -99,7 +99,7 @@ chip () {
   echo "drawbox=x=(iw-120)/2:y=480:w=120:h=4:color=0xE3AE43:t=fill:enable='between(t,26.6,31.1)',"
   echo "drawtext=fontfile='${FONT_SANS}':text='Chat. Agent. Writing. One story.':fontcolor=0xF4ECDC:fontsize=36:x=(w-text_w)/2:y=532:enable='between(t,26.6,31.1)',"
   echo "drawtext=fontfile='${FONT_BOLD}':text='Free and open source  ·  Windows  ·  macOS  ·  Linux':fontcolor=0xE3AE43:fontsize=24:x=(w-text_w)/2:y=606:enable='between(t,26.6,31.1)',"
-  echo "drawtext=fontfile='${FONT_SANS}':text='Try it at mahakammoonlightstudio-beep.github.io/Kertomus':fontcolor=0xD9CDB8:fontsize=24:x=(w-text_w)/2:y=660:enable='between(t,26.6,31.1)',"
+  echo "drawtext=fontfile='${FONT_SANS}':text='Try it at mahakam-moonlight-studio.github.io/Kertomus':fontcolor=0xD9CDB8:fontsize=24:x=(w-text_w)/2:y=660:enable='between(t,26.6,31.1)',"
   echo "fade=t=in:st=0:d=0.35,fade=t=out:st=30.3:d=0.7,format=yuv420p[out]"
 } > "$WORK/captions.txt"
 

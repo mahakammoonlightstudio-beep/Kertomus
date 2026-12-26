@@ -41,7 +41,7 @@ Lampirkan screenshot bila ada; jangan minta upvote.
 
 > Free, MIT, Windows / macOS / Linux. One click picks the right installer:
 >
-> https://mahakammoonlightstudio-beep.github.io/Kertomus/
+> https://mahakam-moonlight-studio.github.io/Kertomus/
 >
 > Also on Product Hunt: https://www.producthunt.com/products/kertomus
 >
@@ -81,7 +81,7 @@ Lampirkan screenshot bila ada; jangan minta upvote.
 
 > Gratis, MIT, Windows / macOS / Linux. Satu klik memilih installer yang tepat:
 >
-> https://mahakammoonlightstudio-beep.github.io/Kertomus/id/
+> https://mahakam-moonlight-studio.github.io/Kertomus/id/
 >
 > Juga ada di Product Hunt: https://www.producthunt.com/products/kertomus
 >
@@ -93,8 +93,8 @@ Lampirkan screenshot bila ada; jangan minta upvote.
 
 EN:
 
-> AI deleted your paragraph. Kertomus gives it back. Free, open-source, local-first writing studio: Text Dump restores displaced prose, a Story Bible the AI can read, chapters, a Revision Desk and standard manuscript DOCX. Bring any model. Windows / macOS / Linux. https://mahakammoonlightstudio-beep.github.io/Kertomus/
+> AI deleted your paragraph. Kertomus gives it back. Free, open-source, local-first writing studio: Text Dump restores displaced prose, a Story Bible the AI can read, chapters, a Revision Desk and standard manuscript DOCX. Bring any model. Windows / macOS / Linux. https://mahakam-moonlight-studio.github.io/Kertomus/
 
 ID:
 
-> AI menghapus paragrafmu. Kertomus mengembalikannya. Studio menulis gratis, open source, local-first: Text Dump memulihkan prosa yang tergeser, Story Bible yang bisa dibaca AI, bab, Revision Desk, dan naskah standar DOCX. Bawa model apa pun. Windows / macOS / Linux. https://mahakammoonlightstudio-beep.github.io/Kertomus/id/
+> AI menghapus paragrafmu. Kertomus mengembalikannya. Studio menulis gratis, open source, local-first: Text Dump memulihkan prosa yang tergeser, Story Bible yang bisa dibaca AI, bab, Revision Desk, dan naskah standar DOCX. Bawa model apa pun. Windows / macOS / Linux. https://mahakam-moonlight-studio.github.io/Kertomus/id/
