@@ -6,6 +6,9 @@ All notable changes to Kertomus are documented here. The format follows [Keep a 
 
 > Internal build: the new UI edition. Notes will be completed as the interface lands.
 
+### Fixed
+- **Chat Behavior Max tokens stays saved.** Reopening settings no longer resets the saved value to 64. `0` still means "follow the model's own ceiling", and any number from 0 to 200,000 is kept as entered.
+
 ## [1.3.7] — 2026-12-17
 
 > The Revision Desk and Submission Kit edition. A book now gets an offline

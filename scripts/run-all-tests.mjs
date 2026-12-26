@@ -41,6 +41,7 @@ const GROUPS = {
     'library-export-test.mjs', // portable copy: whole library, no keys/approvals, live DB untouched
     'model-caps-test.mjs',   // capability inference, cache profiles, persisted registry
     'settings-index-test.mjs', // settings IA: groups, search, mode gating, reset defaults
+    'settings-persistence-test.mjs', // saved settings survive sanitize/load (Max tokens)
     'chat-files-test.mjs',   // chat attachments: metadata, lazy read, caps, cascade cleanup
     'thinking-test.mjs',     // thinking parameter gating + reject-and-retry (mock Anthropic)
     'skills-test.mjs',       // skills v2: idempotent seeding, enable gate, builtin reset

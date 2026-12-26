@@ -278,7 +278,8 @@ const SETTING_SANITIZERS: Record<string, (v: any) => any> = {
   lang: (v) => (isLang(v) ? v : 'en'),
   chatFontSize: (v) => clampNum(v, 14, 12, 20),
   temperature: (v) => clampNum(v, 0.7, 0, 2),
-  maxTokens: (v) => clampNum(v, 4096, 64, 200000),
+  // 0 = follow the model's own ceiling (see replyBudget); keep any number in range.
+  maxTokens: (v) => clampNum(v, 4096, 0, 200000),
   topP: (v) => clampNum(v, 1, 0, 1),
   defaultSystem: (v) => strOr(v, ''),
   sendOnEnter: (v) => boolOr(v, true),
