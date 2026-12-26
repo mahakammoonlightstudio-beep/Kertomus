@@ -53,14 +53,14 @@ export function AboutView() {
             <div className="subtitle" style={{ margin: '4px 0 0' }}>{t('about.tagline')}</div>
             <p className="about-hook">{t('about.hook')}</p>
           </div>
-          <span className="version-pill">v{info?.version || '1.3.7'}</span>
+          <span className="version-pill">v{info?.version || '1.3.8'}</span>
         </div>
 
         <div className="card about-meta">
           <div className="meta-grid">
             <div className="meta-item">
               <span className="k"><Icon name="tag" size={13} /> {t('about.version')}</span>
-              <code>{info?.version || '1.3.7'}</code>
+              <code>{info?.version || '1.3.8'}</code>
             </div>
             <div className="meta-item">
               <span className="k"><Icon name="cpu" size={13} /> {t('about.platform')}</span>

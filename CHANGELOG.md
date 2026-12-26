@@ -2,6 +2,10 @@
 
 All notable changes to Kertomus are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.3.8] — Unreleased
+
+> Internal build: the new UI edition. Notes will be completed as the interface lands.
+
 ## [1.3.7] — 2026-12-17
 
 > The Revision Desk and Submission Kit edition. A book now gets an offline
